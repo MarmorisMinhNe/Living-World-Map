@@ -30,14 +30,25 @@ export function mapRows(rows) {
 export async function fetchIndicatorAllCountries(indicatorCode, { log, fromYear } = {}) {
   const range = fromYear ? `date=${fromYear}:${new Date().getUTCFullYear()}` : 'mrv=5';
   const url = (page) => `${BASE()}/country/all/indicator/${encodeURIComponent(indicatorCode)}?format=json&${range}&per_page=1000&page=${page}`;
-  const first = await fetchJSON(url(1), { source: 'worldbank', target: 'all', log, timeoutMs: 30000 });
+  /* The World Bank is sometimes slow for a moment: give each page up to 45 s, and two more tries if it times out. */
+  const get = async (page) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await fetchJSON(url(page), { source: 'worldbank', target: 'all', log, timeoutMs: 45000 });
+      } catch (err) {
+        if (attempt >= 3 || !/timed out/.test(err.message)) throw err; // only a slow answer is worth another try
+        await new Promise((r) => setTimeout(r, 2000 * attempt));
+      }
+    }
+  };
+  const first = await get(1);
   if (!Array.isArray(first) || first[0]?.message) {
     throw new SourceError(`World Bank error for ${indicatorCode}: ${JSON.stringify(first?.[0]?.message ?? first).slice(0, 200)}`);
   }
   let rows = mapRows(first[1]);
   const pages = Number(first[0]?.pages || 1);
   for (let p = 2; p <= Math.min(pages, 40); p++) {
-    const next = await fetchJSON(url(p), { source: 'worldbank', target: 'all', log, timeoutMs: 30000 });
+    const next = await get(p);
     rows = rows.concat(mapRows(next?.[1]));
   }
   return rows;
