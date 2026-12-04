@@ -78,9 +78,9 @@ No internet? `node test/mock-sources.js` starts a fake version of all four sourc
 ## Deploy to Vercel
 
 1. Push this folder to a GitHub repository and import it in Vercel with the **Vite** preset. `vercel.json` builds the site into `dist/` (served from Vercel's CDN) and sends every `/api/...` request to `api/index.js`, which runs the Express app from `src/`.
-2. Create a MySQL database. The easiest free option is [TiDB Cloud Starter](https://vercel.com/marketplace/tidb-cloud) (formerly Serverless) from the Vercel Marketplace (MySQL compatible); it adds `DATABASE_URL` to the project for you.
-3. In the Vercel project settings, add `DB_SSL=true` and `CRON_SECRET` (any long random string).
-4. Load the data once from your computer, pointing at the hosted database: put its `DATABASE_URL` and `DB_SSL=true` in `.env`, then run `npm run db:seed`.
+2. Create the database: in the Vercel Marketplace add **TiDB Cloud** (free Starter plan) to the project. When it asks, pick or create a cluster, create a database called `worldmap`, and choose the **General** framework. It adds `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD` and `TIDB_DATABASE` to the project, which the server reads directly (a `DATABASE_URL` works too).
+3. In the Vercel project settings, add `CRON_SECRET` (any long random string).
+4. Load the data once from your computer: copy those five `TIDB_...` values from Vercel (Settings, Environment Variables) into your `.env` in place of `DATABASE_URL`, then run `npm run db:seed`. Put your local `DATABASE_URL` back afterwards for local work.
 5. Deploy. The cron in `vercel.json` runs once a day at 20:00 UTC (3 AM in Vietnam), which the free Hobby plan allows.
 
 ## API
