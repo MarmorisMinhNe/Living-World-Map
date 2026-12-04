@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
-/* The frontend lives in client/ and builds into public/, which Vercel serves from its CDN. */
+/* The frontend lives in client/ and builds into dist/, which Vercel serves from its CDN. */
 export default defineConfig({
   root: 'client',
-  build: { outDir: '../public', emptyOutDir: true },
+  build: { outDir: '../dist', emptyOutDir: true },
   server: {
     port: 5173,
     proxy: { '/api': `http://localhost:${process.env.PORT || 3001}` },

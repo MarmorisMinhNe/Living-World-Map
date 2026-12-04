@@ -13,7 +13,7 @@ app.use('/api', apiRouter());
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain && !process.env.VERCEL) {
-  app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
+  app.use(express.static(fileURLToPath(new URL('../dist', import.meta.url))));
   const port = Number(process.env.PORT || 3001);
   app.listen(port, () => console.log(`API ready on http://localhost:${port}`));
 }

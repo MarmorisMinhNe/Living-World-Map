@@ -1,26 +1,6 @@
-# Dependencies
 node_modules/
-
-# Build output (Vite builds client/ into /public)
 /public/
-dist/
-
-# Environment / secrets (keep .env.example)
+/dist/
 .env
-.env.*
-!.env.example
-
-# Vercel
 .vercel/
-
-# Caches, logs, coverage
 .cache/
-coverage/
-*.log
-npm-debug.log*
-
-# OS / editor
-.DS_Store
-Thumbs.db
-.idea/
-.vscode/

@@ -35,7 +35,8 @@ client/                 the website (Vite)
     data/               fixed lists: places of interest, flag colours, news outlets
     lib/                small helpers: API calls, saved favourites, colours, formatting
     styles/             one stylesheet per part, loaded in order by index.css
-src/                    the server (Express); Vercel looks for src/index.js
+src/                    the server (Express)
+api/index.js            runs the server as one Vercel Function
   routes/               the /api routes
   services/             reading and refreshing country data
   sources/              one file per outside data source
@@ -64,7 +65,7 @@ Other commands:
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Builds the site into `public/` |
+| `npm run build` | Builds the site into `dist/` |
 | `npm start` | Serves the API and the built site on one port (3001) |
 | `npm run db:migrate` | Creates or updates the tables only |
 | `npm run refresh` | Runs the daily refresh by hand (`-- --force` refreshes everything) |
@@ -76,7 +77,7 @@ No internet? `node test/mock-sources.js` starts a fake version of all four sourc
 
 ## Deploy to Vercel
 
-1. Push this folder to a GitHub repository and import it in Vercel. Vercel finds the Express app in `src/index.js` and runs `npm run build` for the site.
+1. Push this folder to a GitHub repository and import it in Vercel with the **Vite** preset. `vercel.json` builds the site into `dist/` (served from Vercel's CDN) and sends every `/api/...` request to `api/index.js`, which runs the Express app from `src/`.
 2. Create a MySQL database. The easiest free option is [TiDB Cloud Starter](https://vercel.com/marketplace/tidb-cloud) (formerly Serverless) from the Vercel Marketplace (MySQL compatible); it adds `DATABASE_URL` to the project for you.
 3. In the Vercel project settings, add `DB_SSL=true` and `CRON_SECRET` (any long random string).
 4. Load the data once from your computer, pointing at the hosted database: put its `DATABASE_URL` and `DB_SSL=true` in `.env`, then run `npm run db:seed`.
