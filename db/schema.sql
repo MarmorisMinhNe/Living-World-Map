@@ -140,7 +140,7 @@ INSERT IGNORE INTO indicators (code, `key`, name, unit, sort) VALUES
 
 -- Saved live headlines per country (GDELT), refreshed on request at most every 30 minutes.
 CREATE TABLE IF NOT EXISTS news_cache (
-  iso3 VARCHAR(3) NOT NULL PRIMARY KEY,
+  iso3 CHAR(3) NOT NULL PRIMARY KEY,
   articles_json MEDIUMTEXT NOT NULL,
   scope VARCHAR(10) NOT NULL,
   fetched_at DATETIME NOT NULL,
@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS news_cache (
 
 -- Saved capital-city facts from Wikipedia and Wikidata, kept for a week.
 CREATE TABLE IF NOT EXISTS capital_cache (
-  iso3 VARCHAR(3) NOT NULL PRIMARY KEY,
+  iso3 CHAR(3) NOT NULL PRIMARY KEY,
   info_json MEDIUMTEXT NOT NULL,
   fetched_at DATETIME NOT NULL,
   CONSTRAINT capital_cache_iso3_foreign FOREIGN KEY (iso3) REFERENCES countries (iso3) ON DELETE CASCADE
