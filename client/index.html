@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Living World Map</title>
+  <meta name="description" content="Interactive spinning globe with live data for every country: population, economy, weather and currency.">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/logo-180.png">
+  <meta name="theme-color" content="#061a2a">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700;112,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="app">
+  <canvas id="space" aria-hidden="true"></canvas>
+  <canvas id="globe" role="img" aria-label="Spinning globe. Drag to turn it, hover a country to see its name, click to zoom in and open live data."></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <div class="top">
+    <div class="brand">
+      <div class="brow">
+        <h1><svg class="logo" aria-hidden="true" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="lgC"><circle cx="30" cy="34" r="24"/></clipPath><radialGradient id="lgS" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#2a9cc4"/><stop offset="1" stop-color="#0a3f5e"/></radialGradient></defs><circle cx="30" cy="34" r="24" fill="url(#lgS)"/><g clip-path="url(#lgC)" fill="#e9d79a" transform="translate(-2 2)"><path d="M20 18c5-4 12-3 15 1 2 3-1 6 2 8 4 2 9-1 11 3 1 3-3 5-6 5-4 0-5 4-9 4-3 0-3-4-6-5-4-1-8 1-10-2-2-4 0-10 3-14z"/><path d="M38 44c3-1 6 1 7 4 0 3-3 6-6 6-2 0-3-3-3-5 0-2 0-4 2-5z"/></g><path d="M30 10a24 24 0 0 1 0 48M6 34h48M30 10c-8 8-8 40 0 48" fill="none" stroke="#bfe8f7" stroke-opacity=".25" stroke-width="1.2"/><path d="M46 4c-6.6 0-12 5.2-12 11.7 0 8.3 12 20.3 12 20.3s12-12 12-20.3C58 9.2 52.6 4 46 4z" fill="#ff7a45" stroke="#fff" stroke-width="2"/><path d="M46 9.5l1.9 3.9 4.3.6-3.1 3 .7 4.3-3.8-2-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="#fff"/></svg>Living World Map</h1>
+        <button id="placesBtn" class="mini" title="Places of interest" aria-expanded="false" aria-controls="placesList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg><span>Places</span></button>
+        <button id="quizBtn" class="mini" title="Play the quiz"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6M12 17h.01"/></svg><span>Quiz</span></button>
+        <button id="fold" class="mini icon" aria-expanded="true" aria-controls="foldable" aria-label="Hide search and map colours"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+      </div>
+      <p>Hover to peek at a country, click to dive in for live data.</p>
+    </div>
+    <div id="placesList" class="placeslist" hidden></div>
+    <div id="foldable" class="foldable">
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="q" type="search" placeholder="Country, place or coordinates" autocomplete="off" aria-label="Find a country, a place or coordinates" aria-controls="res">
+      <ul id="res" role="listbox" hidden></ul>
+    </div>
+    <div class="layers">
+      <label for="colorBy">Colour the map by</label>
+      <select id="colorBy"></select>
+      <div id="legend" aria-live="polite"></div>
+      <div id="timeline" class="timeline" hidden>
+        <button id="play" class="mini icon" aria-label="Play the years" disabled></button>
+        <input id="year" type="range" min="2000" max="2025" step="1" aria-label="Year" disabled>
+        <output id="yearOut" for="year">Latest</output>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div id="quiz" class="quiz" role="dialog" aria-label="Quiz" aria-live="polite" hidden></div>
+  <div id="pickbar" class="pickbar" role="status" hidden></div>
+
+  <div id="tip" hidden></div>
+  <div id="banner" class="banner" role="status" hidden></div>
+
+  <div class="ctrls">
+    <button id="zin" aria-label="Zoom in">+</button>
+    <button id="zout" aria-label="Zoom out">&minus;</button>
+    <button id="zdecor" aria-label="Show decorations: stars, city lights, aurora, flights and ice" aria-pressed="true" title="Decorations"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></button>
+    <button id="znight" aria-label="Show day and night" aria-pressed="true" title="Day and night"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
+    <button id="zreset" aria-label="Show the whole world"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+  </div>
+
+  <div id="hlmode" class="hlmode" role="group" aria-label="How the picked country looks" hidden>
+    <span>Show country as</span>
+    <button data-m="colour" aria-pressed="false">Colour</button>
+    <button data-m="flag" aria-pressed="true">Flag</button>
+    <button data-m="nature" aria-pressed="false">Nature</button>
+  </div>
+  <p class="hint" id="hint">Drag to turn the globe. Hover a country to peek, click to zoom in. The shadow shows where it is night now.</p>
+
+  <aside id="panel" hidden aria-live="polite"></aside>
+  <aside id="capital" hidden aria-label="Capital city"></aside>
+  <aside id="placecard" hidden aria-label="Place of interest"></aside>
+  <div id="coords" hidden aria-hidden="true"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

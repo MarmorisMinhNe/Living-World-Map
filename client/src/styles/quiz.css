@@ -1,0 +1,32 @@
+/* ---------- quiz card ---------- */
+.quiz{position:absolute;z-index:9;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));width:min(460px,calc(100% - 32px));background:#fffaf0;color:#132733;border-radius:16px;padding:14px 16px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.quizzing .top,.quizzing .hint{opacity:.35;pointer-events:none}
+.qh{display:flex;align-items:center;gap:10px;font-size:13px;color:#4b6271}
+.qt{font-weight:700;color:#132733;margin-right:auto}
+.qs{font-weight:700;color:#b4471c}
+.qx{border:0;background:#13273312;width:30px;height:30px;border-radius:8px;font-size:18px;cursor:pointer;color:#132733}
+.qq{display:flex;align-items:center;gap:12px;margin-top:10px;font:600 18px/1.3 Inter,sans-serif}
+.qq b{font:800 20px Archivo,sans-serif;font-stretch:112%}
+.qq.col{flex-direction:column;align-items:flex-start}
+.qflag{display:block;border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.15);object-fit:cover;aspect-ratio:4/3}
+.qflag.big{width:150px}
+.qflag.sm{width:46px}
+.qflag.xs{width:30px;display:inline-block;vertical-align:middle;margin-right:8px}
+.qhint{font-size:13.5px;color:#4b6271;margin:8px 0 0}
+.qo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.qo button{font:600 14.5px Inter,sans-serif;text-align:left;background:#fff;color:#132733;border:1.5px solid #d6dfe4;border-radius:10px;padding:10px 12px;cursor:pointer;transition:border-color .2s,background .2s,transform .15s}
+.qo button:hover:not(:disabled){border-color:#132733;transform:translateY(-1px)}
+.qo button small{display:block;font-weight:500;color:#4b6271;margin-top:2px}
+.qo button.right{background:#dff5e3;border-color:#2f9e44}
+.qo button.wrong{background:#fde2df;border-color:#d64534}
+.qo button:disabled{cursor:default}
+.qo.two{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.qf{display:flex;align-items:center;gap:10px;margin-top:12px}
+.qfb{font-weight:600;font-size:14px;margin-right:auto}
+.qfb.ok{color:#2f7d3a}
+.qfb.no{color:#b4321f}
+.qnext{font:600 14px Inter,sans-serif;color:#fff;background:#132733;border:0;border-radius:10px;padding:9px 16px;cursor:pointer}
+.qend{text-align:center;padding:6px 0 0}
+.qend .big{font:800 56px/1 Archivo,sans-serif;font-stretch:112%;margin-top:6px}
+.qend .big span{font-size:22px;color:#4b6271;margin-left:4px}
+.qend p{margin:8px 0 0}
