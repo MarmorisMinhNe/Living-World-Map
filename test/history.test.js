@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverRanges, eraAt, fmtPeople, fmtShare, fmtYear, makeScale, peopleRange, rough, rulersAt, snapshotAt, storyStops } from '../client/src/history/model.js';
+import { coverRanges, eraAt, fmtPeople, fmtShare, fmtYear, makeScale, peopleRange, rough, rulersAt, snapshotAt } from '../client/src/history/model.js';
 import { ROME } from '../client/src/history/rome.js';
 import { areaOf, coverShares, simplifyRing, toEqualArea } from '../scripts/history-geo.mjs';
 
@@ -66,10 +66,9 @@ describe('Rome data', () => {
     expect(rulersAt(ROME.rulers, 117).map((r) => r.name)).toEqual(['Trajan', 'Hadrian']);
     expect(rulersAt(ROME.rulers, -44).map((r) => r.name)).toEqual(['Julius Caesar (dictator)']);
   });
-  it('tells the story era by era', () => {
-    const s = storyStops(ROME.eras, ROME.events);
-    expect(s[0]).toMatchObject({ kind: 'era', id: 'kingdom' });
-    expect(s.filter((x) => x.kind === 'event')).toHaveLength(ROME.events.length);
+  it('has the story written for every era and event', () => {
+    for (const e of ROME.eras) { expect(e.note.length, e.id).toBeGreaterThan(80); expect(e.legacy.length, e.id).toBeGreaterThan(80); }
+    for (const ev of ROME.events) expect(ev.note.length, ev.id).toBeGreaterThan(80);
   });
 });
 

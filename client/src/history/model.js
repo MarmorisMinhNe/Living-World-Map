@@ -103,13 +103,3 @@ export const rough = (n) => { if (!n) return 0; const p = 10 ** (Math.floor(Math
 
 /** The ruler (or rulers) of a year from a list of { name, from, to, side? }. */
 export const rulersAt = (rulers, year) => rulers.filter((r) => r.from <= year && year <= r.to);
-
-/** Story order: each era, then the events inside it by year. */
-export function storyStops(eras, events) {
-  const stops = [];
-  for (const e of eras) {
-    stops.push({ kind: 'era', id: e.id, year: e.year, era: e.id });
-    for (const ev of events.filter((x) => x.era === e.id).sort((a, b) => a.year - b.year)) stops.push({ kind: 'event', id: ev.id, year: ev.year, era: e.id });
-  }
-  return stops;
-}

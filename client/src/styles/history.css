@@ -87,7 +87,6 @@ body .top{width:min(620px,calc(100% - 32px))}
 /* the bar along the bottom */
 .histbar{position:absolute;z-index:6;left:calc(max(16px,env(safe-area-inset-left,0px)) + 56px);right:440px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:rgba(6,24,36,.92);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.35)}
 .histbar .hb-l,.histbar .hb-r{display:flex;align-items:center;gap:8px}
-.histbar .story[aria-pressed=true]{border-color:var(--sun);color:var(--sun)}
 .histbar .hb-track{position:relative;height:50px}
 .histbar .hb-eras{position:absolute;left:0;right:0;top:0;height:22px}
 .histbar .hb-eras button{position:absolute;top:0;height:22px;border:0;border-radius:5px;background:rgba(199,52,63,.32);color:#ffd9d4;font:600 11px Inter,sans-serif;cursor:pointer;overflow:hidden;padding:0 6px;text-align:left;white-space:nowrap;text-overflow:ellipsis;border-right:2px solid rgba(6,24,36,.92)}
@@ -104,9 +103,13 @@ body .top{width:min(620px,calc(100% - 32px))}
 .histbar .hb-year{display:flex;flex-direction:column;align-items:flex-end;min-width:86px;line-height:1.1}
 .histbar .hb-year b{font:800 20px Archivo,sans-serif;font-stretch:112%;color:#fff3e4;white-space:nowrap}
 .histbar .hb-year small{font-size:11.5px;color:var(--mute)}
-.histbar .hb-story{display:flex;align-items:center;gap:6px}
-.histbar .hb-story .mini{font-size:18px;line-height:1;width:32px;height:32px;justify-content:center}
-.histbar .hb-step{font:600 12.5px Inter,sans-serif;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* the visitor's own notes */
+#histcard .hc-mine textarea{display:block;width:100%;box-sizing:border-box;min-height:92px;resize:vertical;border-radius:10px;padding:9px 11px;font:400 14px/1.45 Inter,sans-serif;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line)}
+#histcard .hc-mine textarea:focus{outline:none;border-color:var(--sun);box-shadow:0 0 0 3px color-mix(in srgb,var(--sun) 22%,transparent)}
+#histcard .hn-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+#histcard .hn-state{font:500 12px Inter,sans-serif;color:var(--mute)}
+#histcard .hn-foot .mini{font-size:12px;padding:3px 10px}
 
 /* a modern country clicked in History mode */
 .histpick{position:absolute;z-index:7;left:50%;transform:translateX(calc(-50% - 215px));bottom:calc(106px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px;background:#fffaf0;color:#132733;border-radius:12px;padding:9px 10px 9px 14px;box-shadow:0 6px 18px rgba(0,0,0,.3);max-width:min(560px,calc(100% - 480px));font-size:14px}
@@ -143,6 +146,11 @@ body .top{width:min(620px,calc(100% - 32px))}
 #histcard[data-theme=rome] .tn-chips button:hover:not(:disabled),#histcard[data-theme=rome] .act:hover{border-color:var(--gold2)}
 #histcard[data-theme=rome] .tn-chips em,#histcard[data-theme=rome] .tn-sum b,#histcard[data-theme=rome] .src a{color:var(--gold2)}
 #histcard[data-theme=rome] .hc-evs button:hover{background:rgba(36,3,8,.55)}
+#histcard[data-theme=rome] .hc-mine textarea{background:#f6efe2 linear-gradient(transparent 27px,rgba(140,90,40,.16) 28px) 0 6px/100% 28px;color:#3a2412;border:1.5px solid var(--gold2);font:400 15px/28px Georgia,serif;padding:4px 12px;min-height:118px}
+#histcard[data-theme=rome] .hc-mine textarea::placeholder{color:#8a6a4c;font-style:italic}
+#histcard[data-theme=rome] .hc-mine textarea:focus{border-color:#fff1c4;box-shadow:0 0 0 3px rgba(243,220,149,.35)}
+#histcard[data-theme=rome] .hn-state{color:#ecd3bb}
+#histcard[data-theme=rome] .hn-foot .mini{background:rgba(36,3,8,.5);color:var(--gold2);border:1px solid var(--gold)}
 #histcard[data-theme=rome] .minh{background:rgba(36,3,8,.45);border-color:rgba(243,220,149,.6)}
 #histcard[data-theme=rome] .minh span{color:var(--gold2)}
 #histcard[data-theme=rome] .minh p{color:#ecd3bb}

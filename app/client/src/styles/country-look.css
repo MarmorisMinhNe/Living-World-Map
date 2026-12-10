@@ -1,8 +1,0 @@
-/* ---------- how the picked country looks ---------- */
-.hlmode{position:absolute;z-index:5;left:calc(max(16px,env(safe-area-inset-left,0px)) + 56px);bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:4px;background:rgba(6,30,46,.88);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 12px;font-size:12.5px;color:var(--mute)}
-.hlmode span{margin-right:4px}
-.hlmode button{font:600 13px Inter,sans-serif;color:var(--ink);background:transparent;border:0;border-radius:999px;padding:6px 12px;cursor:pointer}
-.hlmode button:hover{background:rgba(255,255,255,.08)}
-.hlmode button[aria-pressed="true"]{background:var(--sun);color:#10222e}
-.hlmode button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
-@media(max-width:760px){.hlmode{left:auto;right:12px;bottom:calc(min(58%,560px) + 10px)}.hlmode span{display:none}.hlmode button{padding:5px 10px}}

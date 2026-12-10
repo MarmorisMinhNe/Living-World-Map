@@ -1,13 +1,13 @@
 /*
  * History mode: an empire on the globe, a time slider from its rise to its fall, era and event cards,
- * a story you can step through, and "Then and now": how much of today's countries the empire covered,
+ * cards you can read in order, and "Then and now": how much of today's countries the empire covered,
  * as honest ranges, with today's live population.
  *
  * Words and events: ./rome.js (hand-written). Borders: /history/rome-borders.json (scripts/build-history.mjs).
  */
 import { ROME } from './rome.js';
 import { BUST_CREDIT, caesarBust, laurelBranch, meander } from './roman-art.js';
-import { coverRanges, eraAt, fmtPeople, fmtShare, fmtSpan, fmtYear, makeScale, peopleRange, rough, rulersAt, snapshotAt, storyStops } from './model.js';
+import { coverRanges, eraAt, fmtPeople, fmtShare, fmtSpan, fmtYear, makeScale, peopleRange, rough, rulersAt, snapshotAt } from './model.js';
 import * as d3 from 'd3';
 import { clamp, esc, flagHTML, num } from '../lib/util.js';
 
@@ -47,9 +47,8 @@ export function createHistory(hooks) {
   const bar = document.querySelector('#histbar');
   const pickEl = document.querySelector('#histpick');
 
-  let E = null, borders = null, scale = null, stops = [];
+  let E = null, borders = null, scale = null;
   let year = 0, era = null, active = null;           // active: the open event, or null for the era card
-  let story = -1;                                     // index into stops while the story runs
   let playTimer = null;
   let shown = null, fadeFrom = null, fadeAt = 0;      // border snapshots, for the cross-fade
   let picked = null;                                  // a modern country clicked while in History mode
@@ -58,7 +57,7 @@ export function createHistory(hooks) {
 
   /* ---------- the list under the History button ---------- */
   function renderList() {
-    listEl.innerHTML = `<p class="hl-intro">Watch an empire rise and fall on the globe, step through its story, and see what its land is today.</p>
+    listEl.innerHTML = `<p class="hl-intro">Watch an empire rise and fall on the globe, press play to watch it unfold, and see what its land is today.</p>
       ${EMPIRES.map((x) => `<button data-emp="${x.id}"${x.soon ? ' disabled' : ''} style="--ec:${x.color}"><i></i><b>${esc(x.name)}</b><small>${esc(x.years)}${x.soon ? ' · coming later' : ''}</small></button>`).join('')}`;
   }
   listEl.addEventListener('click', (e) => {
@@ -79,8 +78,7 @@ export function createHistory(hooks) {
     const wasOpen = !!E;
     E = x.data;
     scale = makeScale(E.scale);
-    stops = storyStops(E.eras, E.events);
-    story = -1; active = null; picked = null; showAll = false;
+    active = null; picked = null; showAll = false;
     if (!wasOpen) hooks.onOpen();   // only once: it remembers how today's map looked, to restore it on close
     document.body.classList.add('history-on');
     bar.hidden = false;
@@ -107,7 +105,7 @@ export function createHistory(hooks) {
   function close({ reset = true } = {}) {
     if (!E) return;
     stopPlay();
-    E = null; active = null; story = -1; picked = null;
+    E = null; active = null; picked = null;
     globe.setOverlay(null);
     bar.hidden = true; card.hidden = true; pickEl.hidden = true;
     card.innerHTML = ''; bar.innerHTML = '';
@@ -139,13 +137,12 @@ export function createHistory(hooks) {
     }
   }
 
-  /* ---------- the bar along the bottom: eras, event ticks, slider, play and story buttons ---------- */
+  /* ---------- the bar along the bottom: eras, event ticks, slider and the play button ---------- */
   function renderBar() {
     const pct = (y) => (scale.toX(y) / 10).toFixed(3);
     bar.innerHTML = `
       <div class="hb-l">
         <button class="mini icon" data-act="play" aria-label="Play through time"></button>
-        <button class="mini story" data-act="story" aria-pressed="false">▶ Story</button>
       </div>
       <div class="hb-track">
         <div class="hb-eras">${E.eras.map((e, i) => `<button data-era="${e.id}" style="left:${pct(e.from)}%;width:${(pct(Math.min(e.to + 1, E.to)) - pct(e.from)).toFixed(3)}%" class="${i % 2 ? 'odd' : ''}${e.id === 'epilogue' ? ' epi' : ''}" title="${esc(e.title)} (${esc(fmtSpan(e.from, e.to))})"><span>${e.id === 'epilogue' ? 'Epilogue' : `${e.n}. ${esc(e.title)}`}</span></button>`).join('')}</div>
@@ -154,15 +151,10 @@ export function createHistory(hooks) {
       </div>
       <div class="hb-r">
         <output class="hb-year"></output>
-        <div class="hb-story" hidden>
-          <button class="mini icon" data-act="prev" aria-label="Previous stop">‹</button>
-          <span class="hb-step"></span>
-          <button class="mini icon" data-act="next" aria-label="Next stop">›</button>
-        </div>
         <button class="mini icon hb-x" data-act="close" aria-label="Leave History mode" title="Back to today">×</button>
       </div>`;
     const input = bar.querySelector('input');
-    input.addEventListener('input', () => { stopPlay(); endStory(); setYear(scale.toYear(+input.value)); });
+    input.addEventListener('input', () => { stopPlay(); setYear(scale.toYear(+input.value)); });
     renderBarYear();
   }
   function renderBarYear() {
@@ -175,28 +167,19 @@ export function createHistory(hooks) {
     const playBtn = bar.querySelector('[data-act=play]');
     playBtn.innerHTML = playTimer ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
     playBtn.setAttribute('aria-label', playTimer ? 'Pause' : 'Play through time');
-    const on = story >= 0;
-    bar.querySelector('[data-act=story]').setAttribute('aria-pressed', String(on));
-    bar.querySelector('[data-act=story]').textContent = on ? '■ Stop story' : '▶ Story';
-    bar.querySelector('.hb-story').hidden = !on;
-    if (on) bar.querySelector('.hb-step').textContent = `${story + 1} / ${stops.length}`;
   }
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || !E) return;
     const act = b.dataset.act;
-    if (b.dataset.era) { stopPlay(); endStory(); goEra(b.dataset.era); }
+    if (b.dataset.era) { stopPlay(); goEra(b.dataset.era); }
     else if (act === 'play') togglePlay();
-    else if (act === 'story') (story >= 0 ? endStory() : startStory());
-    else if (act === 'prev') step(-1);
-    else if (act === 'next') step(1);
     else if (act === 'close') close();
   });
 
   /* play: the whole bar in about 40 seconds */
   function togglePlay() {
     if (playTimer) { stopPlay(); return; }
-    endStory();
     active = null;
     if (year >= E.to) setYear(E.from);
     playTimer = setInterval(() => {
@@ -210,34 +193,17 @@ export function createHistory(hooks) {
   }
   function stopPlay() { if (!playTimer) return; clearInterval(playTimer); playTimer = null; if (E) renderBarYear(); }
 
-  /* ---------- story mode ---------- */
-  function startStory() { stopPlay(); story = -1; step(1); }
-  function endStory() { if (story < 0) return; story = -1; renderBarYear(); }
-  function step(d) {
-    const i = clamp((story < 0 ? currentStop() - (d > 0 ? 1 : 0) : story) + d, 0, stops.length - 1);
-    story = i;
-    const s = stops[i];
-    if (s.kind === 'era') goEra(s.id, true); else openEvent(s.id, true);
-  }
-  /* where we are in the story when it starts from the current card */
-  function currentStop() {
-    const i = stops.findIndex((s) => (active ? s.kind === 'event' && s.id === active.id : s.kind === 'era' && s.id === era.id));
-    return i < 0 ? 0 : i;
-  }
-
-  function goEra(id, keepStory = false) {
+  function goEra(id) {
     const e = E.eras.find((x) => x.id === id);
     if (!e) return;
-    if (!keepStory) story = -1;
     active = null; picked = null; showAll = false;
     setYear(e.year, true);
     fly(e.camera);
     renderBarYear();
   }
-  function openEvent(id, keepStory = false) {
+  function openEvent(id) {
     const ev = E.events.find((x) => x.id === id);
     if (!ev) return;
-    if (!keepStory) story = -1;
     stopPlay();
     picked = null;
     active = ev;
@@ -276,7 +242,21 @@ export function createHistory(hooks) {
   };
 
   /* ---------- the card on the right ---------- */
-  const placeholder = (prompt) => `<div class="minh"><span>✍️ Minh writes this</span><p>${esc(prompt)}</p></div>`;
+  const placeholder = (prompt) => `<div class="minh"><span>✍️ Still to write</span><p>${esc(prompt)}</p></div>`;
+
+  /* ---------- the visitor's own notes: one box per card, kept in this browser (accounts come later) ---------- */
+  const noteKey = (kind, id) => `wm:hnotes:${E.id}:${kind}:${id}`;
+  const readNote = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+  function writeNote(k, v) { try { if (v.trim()) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } }
+  function notesHTML(kind, id) {
+    const k = noteKey(kind, id), v = readNote(k);
+    return `<div class="sec hc-mine"><h3>My notes</h3>
+      <textarea data-note="${esc(k)}" rows="4" maxlength="5000" aria-label="My notes"
+        placeholder="Your thoughts, questions, things to look up… Only you can see these.">${esc(v)}</textarea>
+      <div class="hn-foot"><span class="hn-state">${v ? 'Saved in this browser' : 'Saved in this browser as you type'}</span>
+        <button class="mini" data-act="clearnote"${v ? '' : ' hidden'}>Clear</button></div>
+    </div>`;
+  }
   const paras = (t) => t.split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join('');
 
   function renderCard() {
@@ -304,6 +284,7 @@ export function createHistory(hooks) {
       <div class="sec"><h3>The story</h3>${e.note ? paras(e.note) : placeholder(e.prompt)}</div>
       <div class="sec hc-tn"></div>
       <div class="sec"><h3>Still with us today</h3>${e.legacy ? paras(e.legacy) : placeholder(e.legacyPrompt)}</div>
+      ${notesHTML('era', e.id)}
       <div class="sec"><h3>In this era</h3><div class="hc-evs">${evs.map((ev) => evButton(ev)).join('')}</div></div>
       ${eraNav()}
       ${sources()}`;
@@ -324,6 +305,7 @@ export function createHistory(hooks) {
       ${v ? `<div class="sec"><div class="stamp ${v.cls}"><b>Myth or fact? ${esc(v.label)}</b><p>${esc(ev.myth.text)}</p></div></div>` : ''}
       ${ev.fighters ? `<div class="sec"><h3>The fighters</h3><div class="fighters">${ev.fighters.map((f) => `<div><b>${esc(f.name)}</b><span>${esc(f.kit)}</span></div>`).join('')}</div></div>` : ''}
       <div class="sec"><h3>The story</h3>${ev.note ? paras(ev.note) : placeholder(ev.prompt)}</div>
+      ${notesHTML('event', ev.id)}
       <div class="sec hc-acts">
         <button class="act" data-act="era">‹ Back to ${esc(era.title)}</button>
         ${ev.place ? `<button class="act" data-act="place">Open the ${esc(ev.place[0].toUpperCase() + ev.place.slice(1))} card</button>` : ''}
@@ -388,6 +370,10 @@ export function createHistory(hooks) {
     if (!b || !E) return;
     const act = b.dataset.act;
     if (act === 'close') close();
+    else if (act === 'clearnote') {
+      const ta = card.querySelector('textarea[data-note]');
+      if (ta) { ta.value = ''; saveNote(ta); ta.focus(); }
+    }
     else if (b.dataset.ev) openEvent(b.dataset.ev);
     else if (b.dataset.era) goEra(b.dataset.era);
     else if (act === 'era') backToEra();
@@ -396,6 +382,23 @@ export function createHistory(hooks) {
     else if (act === 'more') { showAll = true; renderNow(); }
     else if (b.dataset.iso) { const rec = hooks.recOfKey(b.dataset.iso); if (rec && !rec.stub) { close({ reset: false }); hooks.openCountry(rec); } }
   });
+
+  let noteTimer = null;
+  function saveNote(ta) {
+    clearTimeout(noteTimer);
+    const ok = writeNote(ta.dataset.note, ta.value);
+    const box = ta.closest('.hc-mine');
+    box.querySelector('.hn-state').textContent = !ok ? 'Could not save: this browser blocks storage' : ta.value.trim() ? 'Saved in this browser' : 'Saved in this browser as you type';
+    box.querySelector('[data-act=clearnote]').hidden = !ta.value.trim();
+  }
+  card.addEventListener('input', (e) => {
+    const ta = e.target.closest('textarea[data-note]');
+    if (!ta) return;
+    ta.closest('.hc-mine').querySelector('.hn-state').textContent = 'Saving…';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => saveNote(ta), 400);
+  });
+  card.addEventListener('focusout', (e) => { const ta = e.target.closest?.('textarea[data-note]'); if (ta) saveNote(ta); });
 
   /* ---------- a modern country clicked on the globe while in History mode ---------- */
   function pickCountry(f) {
@@ -556,7 +559,7 @@ export function createHistory(hooks) {
         hooks.tip(`<div class="row"><span class="pdot" style="background:${k.color}">${esc(k.glyph)}</span><div><b>${esc(h.ev.title)}</b></div></div><div class="s">${esc(yearText(h.ev))} · ${esc(h.ev.where)}</div><div class="go">Click for the story</div>`, xy);
       }
     },
-    click(h) { stopPlay(); endStory(); openEvent(h.ev.id); },
+    click(h) { stopPlay(); openEvent(h.ev.id); },
     busy() {
       if (!E) return false;
       if (!reduce && performance.now() - fadeAt < FADE + 30) return true;
@@ -582,12 +585,6 @@ export function createHistory(hooks) {
     ctx.fillStyle = '#c9f5d3'; ctx.fillText(`Meanwhile: ${text}`, lx, ly);
     ctx.textAlign = 'left';
   }
-
-  addEventListener('keydown', (e) => {
-    if (!E || e.target.closest?.('input, textarea, select')) return;
-    if (e.key === 'ArrowRight' && story >= 0) { step(1); e.preventDefault(); }
-    else if (e.key === 'ArrowLeft' && story >= 0) { step(-1); e.preventDefault(); }
-  });
 
   return {
     get active() { return !!E; },
