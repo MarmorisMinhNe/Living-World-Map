@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Terra</title>
+  <title>Living World Map</title>
   <meta name="description" content="Interactive spinning globe with live data for every country: population, economy, weather and currency.">
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/logo-180.png">
   <meta name="theme-color" content="#061a2a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700;112,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700;112,800&family=Inter:wght@400;500;600&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
 <div id="app">
@@ -21,14 +21,16 @@
   <div class="top">
     <div class="brand">
       <div class="brow">
-        <h1><svg class="logo" aria-hidden="true" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="lgC"><circle cx="30" cy="34" r="24"/></clipPath><radialGradient id="lgS" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#2a9cc4"/><stop offset="1" stop-color="#0a3f5e"/></radialGradient></defs><circle cx="30" cy="34" r="24" fill="url(#lgS)"/><g clip-path="url(#lgC)" fill="#e9d79a" transform="translate(-2 2)"><path d="M20 18c5-4 12-3 15 1 2 3-1 6 2 8 4 2 9-1 11 3 1 3-3 5-6 5-4 0-5 4-9 4-3 0-3-4-6-5-4-1-8 1-10-2-2-4 0-10 3-14z"/><path d="M38 44c3-1 6 1 7 4 0 3-3 6-6 6-2 0-3-3-3-5 0-2 0-4 2-5z"/></g><path d="M30 10a24 24 0 0 1 0 48M6 34h48M30 10c-8 8-8 40 0 48" fill="none" stroke="#bfe8f7" stroke-opacity=".25" stroke-width="1.2"/><path d="M46 4c-6.6 0-12 5.2-12 11.7 0 8.3 12 20.3 12 20.3s12-12 12-20.3C58 9.2 52.6 4 46 4z" fill="#ff7a45" stroke="#fff" stroke-width="2"/><path d="M46 9.5l1.9 3.9 4.3.6-3.1 3 .7 4.3-3.8-2-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="#fff"/></svg>Terra</h1>
+        <h1><svg class="logo" aria-hidden="true" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="lgC"><circle cx="30" cy="34" r="24"/></clipPath><radialGradient id="lgS" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#2a9cc4"/><stop offset="1" stop-color="#0a3f5e"/></radialGradient></defs><circle cx="30" cy="34" r="24" fill="url(#lgS)"/><g clip-path="url(#lgC)" fill="#e9d79a" transform="translate(-2 2)"><path d="M20 18c5-4 12-3 15 1 2 3-1 6 2 8 4 2 9-1 11 3 1 3-3 5-6 5-4 0-5 4-9 4-3 0-3-4-6-5-4-1-8 1-10-2-2-4 0-10 3-14z"/><path d="M38 44c3-1 6 1 7 4 0 3-3 6-6 6-2 0-3-3-3-5 0-2 0-4 2-5z"/></g><path d="M30 10a24 24 0 0 1 0 48M6 34h48M30 10c-8 8-8 40 0 48" fill="none" stroke="#bfe8f7" stroke-opacity=".25" stroke-width="1.2"/><path d="M46 4c-6.6 0-12 5.2-12 11.7 0 8.3 12 20.3 12 20.3s12-12 12-20.3C58 9.2 52.6 4 46 4z" fill="#ff7a45" stroke="#fff" stroke-width="2"/><path d="M46 9.5l1.9 3.9 4.3.6-3.1 3 .7 4.3-3.8-2-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="#fff"/></svg>Living World Map</h1>
         <button id="placesBtn" class="mini" title="Places of interest" aria-expanded="false" aria-controls="placesList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg><span>Places</span></button>
+        <button id="historyBtn" class="mini" title="Empires through time" aria-expanded="false" aria-controls="historyList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h16M5 18h14M6 18V9M10 18V9M14 18V9M18 18V9M3 9l9-6 9 6z"/></svg><span>History</span></button>
         <button id="quizBtn" class="mini" title="Play the quiz"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6M12 17h.01"/></svg><span>Quiz</span></button>
         <button id="fold" class="mini icon" aria-expanded="true" aria-controls="foldable" aria-label="Hide search and map colours"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
       </div>
       <p>Hover to peek at a country, click to dive in for live data.</p>
     </div>
     <div id="placesList" class="placeslist" hidden></div>
+    <div id="historyList" class="histlist" hidden></div>
     <div id="foldable" class="foldable">
     <div class="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -72,6 +74,9 @@
   <aside id="panel" hidden aria-live="polite"></aside>
   <aside id="capital" hidden aria-label="Capital city"></aside>
   <aside id="placecard" hidden aria-label="Place of interest"></aside>
+  <aside id="histcard" hidden aria-label="History" aria-live="polite"></aside>
+  <div id="histbar" class="histbar" hidden></div>
+  <div id="histpick" class="histpick" role="status" hidden></div>
   <div id="coords" hidden aria-hidden="true"></div>
 </div>
 <script type="module" src="./src/main.js"></script>

@@ -1,24 +1,6 @@
-# Dependencies
 node_modules/
-
-# Build output
-/dist/
 /public/
-
-# Environment / secrets (keep .env.example)
+/dist/
 .env
-.env.*
-!.env.example
-
-# Vercel
 .vercel/
-
-# Caches, logs, test coverage
 .cache/
-coverage/
-*.log
-npm-debug.log*
-
-# OS files
-.DS_Store
-Thumbs.db

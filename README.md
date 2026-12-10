@@ -48,6 +48,18 @@ test/                   tests and a fake version of the data sources
 
 Data comes from [REST Countries](https://restcountries.com), the [World Bank](https://data.worldbank.org), [Open-Meteo](https://open-meteo.com), [ExchangeRate-API](https://www.exchangerate-api.com) and, for live headlines, Google News RSS feeds with the [GDELT DOC API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) as a fallback, and [Wikipedia](https://www.wikipedia.org) with [Wikidata](https://www.wikidata.org) for capital cities. None of them need an API key. The browser only talks to our server, which saves everything in MySQL and serves the saved copy if a source is down.
 
+## History mode (empires through time)
+
+The **History** button opens an empire on the globe. Rome is the first: drag the time slider from 753 BC to 476 AD (plus an epilogue for Eastern Rome to 1453) and the border changes every time it really changed, with the ruler, capital and land area of that year. Rome is told in 5 eras (the Kingdom, the Republic and Carthage, Caesar and the Civil Wars, the Pax Romana, Crisis and Fall), with about 40 events and people between them: battles, murders, a route for Hannibal's march, a gladiator explainer, "Myth or fact?" stamps for famous stories that are legend or disputed, and a "meanwhile elsewhere" arrow (Rome reaches Han China in 166 AD). **Story** steps through it all in order; play runs the whole history in about 40 seconds. **Then and now** shows which of today's countries the empire covered, as ranges (an old border can be off a lot), and how many people live on that land today. Click any modern country while in History mode to see how much of it was Roman that year. Links like `#empire:rome@117` or `#empire:rome@-216:cannae` open a year or an event.
+
+| File | What it is |
+| --- | --- |
+| `client/src/history/rome.js` | **The words.** Eras, events, people, rulers, capitals. Every `note: ''` is a place for Minh's own writing; while it's empty the site shows a dashed "Minh writes this" box |
+| `client/src/history/history.js` | The mode itself: slider, story, cards, drawing on the globe |
+| `client/src/history/model.js` | The sums (which border is in force, share ranges, people today), tested in `test/history.test.js` |
+| `client/public/history/rome-borders.json` | Borders made by `node scripts/build-history.mjs` from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (Seshat Global History Databank, CC BY 4.0). Run it again only to add an empire or change the detail |
+| `client/src/history/roman-art.js`, `client/public/history/art/caesar-bust.webp` | Rome's panel look: green laurels and the Greek-key band (SVG), and Caesar's bust, cut out from the Met's public-domain photo of Andrea Ferrucci's *Julius Caesar* (about 1512–14) |
+
 ## Run it on your computer
 
 You need Node.js 20 or newer and a MySQL 8 database (MariaDB works too).
@@ -115,7 +127,3 @@ Eleven tables, keyed on the 3-letter ISO code (`VNM`). See `db/migrations/` for 
 The bundled `data/countries-fallback.json` (from [mledoze/countries](https://github.com/mledoze/countries), ODbL) fills in country facts if REST Countries is down. Its capital coordinates (`cll`, used for city lights and flights) come from Natural Earth populated places (public domain). Flag images in `client/public/flags/` come from [flag-icons](https://github.com/lipis/flag-icons) (MIT); `scripts/build-flag-palette.cjs` measures their main colours into `client/src/data/flag-palette.json`, which colours each country's panel. Map shapes in `client/public/maps/countries-50m.json` and `countries-110m.json` (a lighter copy drawn while the globe moves) come from [world-atlas](https://github.com/topojson/world-atlas) (Natural Earth, public domain).
 
 The picked country can be shown in its plain colour, with its flag, or as **Nature** (the switch at the bottom left). Nature draws mountains, forests, deserts, fields, wetlands, rivers, lakes and the highest peak inside the country, from `client/public/nature/` (one small file per country plus `water.json`). `scripts/build-nature.mjs` makes those files from Natural Earth regions, peaks, rivers and lakes (public domain) and the Köppen-Geiger climate map 1986-2010 (Rubel et al. 2016, via [kgcpy](https://github.com/cwru-sdle/kgcpy)); run `node scripts/build-nature.mjs` again only if you change the map shapes.
-
-## Known issues
-
-- **Country facts don't refresh.** REST Countries retired the free API version this app calls (v3.1) in late 2026; its new version (v5) needs an API key. Until that is changed, every country shows the facts bundled in `data/countries-fallback.json` (capital, area, languages, currencies, borders), and the country panel says *"Saved data; facts not refreshed recently"*. The facts are still accurate, since they rarely change. Timezones and driving side are blank because the bundled file doesn't include them. Statistics, exchange rates, news, weather and capital city info all still update normally.

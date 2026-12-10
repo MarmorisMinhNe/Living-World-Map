@@ -9,6 +9,7 @@ import { createPanel } from './panels/panel.js';
 import { HL_MODES, loadFlag, loadNature, loadWater, waterFor } from './globe/highlight.js';
 import { fmtLatLon, parseCoords, PLACE_KINDS, PLACES } from './data/places.js';
 import { createQuiz } from './panels/quiz.js';
+import { createHistory } from './history/history.js';
 import { saved } from './lib/saved.js';
 import { colorForValue, globeFill, COMPARE, legendFor, MEASURES, NO_DATA, REGIONS, regionColor } from './lib/theme.js';
 import { $, clamp, esc, flagFallback, flagHTML, fmtBig, num } from './lib/util.js';
@@ -19,6 +20,8 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let countries = [];            // from /api/countries
 const byIso3 = new Map();
 let globe = null;
+let history = null;             // History mode (empires through time), made once the globe exists
+const featByKey = new Map();    // globe shape key (ISO number, else name) -> shape, for History's Then and now
 let decor = null;
 let cur = null;                // the open country
 let comparing = null;          // { a: rec, b: rec | null } while comparing; b is null while picking
@@ -73,6 +76,7 @@ document.body.classList.toggle('reduce', reduce);
 /* The part of the screen the globe should use: left of the panel on desktop, above the sheet on phones. */
 function viewArea() {
   const W = innerWidth, H = innerHeight;
+  if (history?.active) return W > 760 ? { x: 0, y: 0, w: W - 430, h: H - 96 } : { x: 0, y: 60, w: W, h: Math.max(160, H - Math.min(H * 0.46, 520) - 150) };
   if (curPlace && W > 760) return { x: 0, y: 0, w: W - 430, h: H };
   if (panel.open && W > 760) return { x: 0, y: 0, w: W - 430 - (capCard.open && W > 1100 ? 364 : 0), h: H };
   if (panel.open) { const ph = panelEl.getBoundingClientRect().height || H * 0.58; return { x: 0, y: 110, w: W, h: Math.max(160, H - ph - 110) }; }
@@ -122,7 +126,9 @@ function attachRecords() {
   byIso3.clear();
   const byCcn3 = new Map(), byName = new Map();
   for (const c of countries) { byIso3.set(c.iso3, c); if (c.ccn3) byCcn3.set(c.ccn3, c); byName.set(c.name.toLowerCase(), c); }
+  featByKey.clear();
   for (const f of globe.features) {
+    featByKey.set(f.id || f.properties.name, f);
     let rec = (f.id && byCcn3.get(f.id)) || byName.get(f.properties.name.toLowerCase());
     if (!rec) {
       rec = { iso3: `X${f.properties.name.replace(/\W/g, '').slice(0, 8).toUpperCase()}`, name: f.properties.name, stub: true };
@@ -268,7 +274,7 @@ function stopTrueSize() { globe.stopGhost(); modebar.hidden = true; }
 const quiz = createQuiz($('#quiz'), {
   countries: () => countries,
   globe: { select: (...a) => globe?.select(...a), focusFeature: (f) => globe?.focusFeature(f), zoomOut: () => globe?.reset() },
-  onStart: () => { if (cur || comparing) closePanel(); stopTrueSize(); tip.hidden = true; document.body.classList.add('quizzing'); },
+  onStart: () => { if (history?.active) history.close({ reset: false }); if (cur || comparing) closePanel(); stopTrueSize(); tip.hidden = true; document.body.classList.add('quizzing'); },
   onEnd: () => { document.body.classList.remove('quizzing'); globe?.reset(); },
 });
 $('#quizBtn').onclick = () => quiz.start({ label: 'World' });
@@ -276,6 +282,7 @@ $('#quizBtn').onclick = () => quiz.start({ label: 'World' });
 /* ---------- selection ---------- */
 function select(rec) {
   if (quiz.active) { quiz.click(rec); return; }
+  if (history?.active) history.close({ reset: false });
   globe.glow(null);
   if (globe.ghost) stopTrueSize();
   if (comparing && !rec.stub && rec !== comparing.a) { comparing.b = rec; showPair(); return; }
@@ -318,6 +325,7 @@ function closePanel(reset = true) {
 const placeCard = $('#placecard');
 function openPlace(P) {
   if (quiz.active) return;
+  if (history?.active) history.close({ reset: false });
   if (cur || comparing) closePanel(false);
   globe.select(null); globe.setPin(null); globe.setMark(null);
   tip.hidden = true;
@@ -414,6 +422,7 @@ function renderPlacesList() {
 renderPlacesList();
 $('#placesBtn').onclick = () => {
   const L = $('#placesList');
+  if (history && !$('#historyList').hidden) history.toggleList(false);
   L.hidden = !L.hidden;
   document.body.classList.toggle('places-open', !L.hidden);
   $('#placesBtn').setAttribute('aria-expanded', String(!L.hidden));
@@ -701,7 +710,7 @@ async function applyArt() {
 /* ---------- controls ---------- */
 $('#zin').onclick = () => globe?.zoomBy(1.6);
 $('#zout').onclick = () => globe?.zoomBy(1 / 1.6);
-$('#zreset').onclick = () => { if (cur || comparing) closePanel(); else globe?.reset(); };
+$('#zreset').onclick = () => { if (history?.active) history.close(); else if (cur || comparing) closePanel(); else globe?.reset(); };
 /* decorations on or off (stars, city lights, sun glint, aurora, flights, polar ice) */
 function setDecor(v, save = true) {
   if (!globe || !decor) return;
@@ -718,7 +727,8 @@ $('#znight').onclick = () => {
 };
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || document.activeElement === q) return;
-  if (globe?.ghost) stopTrueSize();
+  if (history?.active) history.close();
+  else if (globe?.ghost) stopTrueSize();
   else if (quiz.active) quiz.stop();
   else if (capCard.open) closeCapital();
   else if (curPlace) closePlace();
@@ -736,6 +746,60 @@ addEventListener('resize', () => {
   }, 150);
 });
 
+/* ---------- History mode: empires through time ---------- */
+let nightBefore = true, decorBefore = true;
+function makeHistory() {
+  return createHistory({
+    globe,
+    reduce,
+    recOfKey: (k) => featByKey.get(k)?.rec || null,
+    setHash,
+    tip(html, xy) {
+      if (!html) { tip.hidden = true; return; }
+      tip.innerHTML = html;
+      tip.hidden = false;
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = `${clamp(xy[0], w / 2 + 8, innerWidth - w / 2 - 8)}px`;
+      tip.style.top = `${clamp(xy[1] - 14, h + 20, innerHeight - 8)}px`;
+    },
+    onOpen() {
+      if (globe.ghost) stopTrueSize();
+      if (cur || comparing) closePanel(false);
+      if (curPlace) closePlace(false);
+      closeCapital(false);
+      globe.select(null); globe.setPin(null); globe.setMark(null);
+      tip.hidden = true;
+      $('#hint').style.opacity = 0;
+      $('#placesList').hidden = true; document.body.classList.remove('places-open');
+      /* today's countries step back to plain slate, and night is switched off so the empire reads clearly */
+      globe.setFills((f) => (f.rec?.stub ? '#2b3c46' : '#34505e'));
+      nightBefore = globe.night;
+      globe.setNight(false);
+      /* no city lights, planes or Places pins from today over an ancient map */
+      decorBefore = !!decor?.on;
+      setDecor(false, false);
+      globe.setPlaces([]);
+      globe.setArea(viewArea());
+    },
+    onClose(reset) {
+      paintGlobe();
+      globe.setNight(nightBefore);
+      $('#znight').setAttribute('aria-pressed', String(nightBefore));
+      setDecor(decorBefore, false);
+      globe.setPlaces(placeRecs);
+      globe.setArea(viewArea());
+      if (reset) globe.reset();
+    },
+    openCountry: (rec) => select(rec),
+    openPlace: (id) => { const P = placeRecs.find((x) => x.id === id); if (P) openPlace(P); },
+  });
+}
+$('#historyBtn').onclick = () => {
+  if (!history) return;
+  $('#placesList').hidden = true; document.body.classList.remove('places-open'); $('#placesBtn').setAttribute('aria-expanded', 'false');
+  history.toggleList();
+};
+
 /* ---------- start ---------- */
 (async function init() {
   const banner = $('#banner');
@@ -749,7 +813,7 @@ addEventListener('resize', () => {
   }
   globe = createGlobe($('#globe'), topo, lightTopo, {
     reduce,
-    onHover: (f, xy) => showTip(f, xy),
+    onHover: (f, xy) => (history?.active ? history.hoverCountry(f, xy) : showTip(f, xy)),
     onPinHover: (name, xy) => showPinTip(name, xy),
     onPlaceHover: (P, xy) => showPlaceTip(P, xy),
     onPlaceClick: (P) => openPlace(P),
@@ -757,12 +821,14 @@ addEventListener('resize', () => {
     onPinClick: () => { if (cur && !comparing) (capCard.open ? closeCapital() : openCapital(cur)); },
     onClick: (f) => {
       if (quiz.active) { quiz.click(f?.rec || null); return; }
+      if (history?.active) { history.clickCountry(f); return; }
       if (f) select(f.rec);
       else if (comparing && !comparing.b) { /* keep picking */ } else if (cur) closePanel(); else if (curPlace) closePlace(false);
     },
   });
   globe.setArea(viewArea());
   globe.setPlaces(placeRecs);
+  history = makeHistory();
   /* fetch the rivers and lakes early, so the Nature look shows up at once */
   if (hlMode === 'nature') loadWater();
   attachRecords();
@@ -774,6 +840,7 @@ addEventListener('resize', () => {
   setDecor(decorOn, false);
   /* #VNM opens Vietnam; #VNM-LAO opens a comparison */
   const rawHash = decodeURIComponent((location.hash || '').slice(1));
+  if (rawHash.startsWith('empire:')) setTimeout(() => history.openFromHash(rawHash), 300);
   if (rawHash.startsWith('place:')) { const P = placeRecs.find((x) => x.id === rawHash.slice(6)); if (P) setTimeout(() => openPlace(P), 300); }
   const [h1, h2] = rawHash.toUpperCase().split('-');
   if (h1 && byIso3.has(h1)) {
@@ -784,4 +851,4 @@ addEventListener('resize', () => {
   }
 })();
 
-window.__map = { select: (c) => { const r = byIso3.get(c); if (r) select(r); }, byIso3, get globe() { return globe; }, compare: (a, b) => { select(byIso3.get(a)); comparing = { a: byIso3.get(a), b: byIso3.get(b) }; showPair(); } };
+window.__map = { get history() { return history; }, select: (c) => { const r = byIso3.get(c); if (r) select(r); }, byIso3, get globe() { return globe; }, compare: (a, b) => { select(byIso3.get(a)); comparing = { a: byIso3.get(a), b: byIso3.get(b) }; showPair(); } };

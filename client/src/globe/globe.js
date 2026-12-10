@@ -114,6 +114,8 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
   /* True size: a copy of a country's outline moved over the sphere. Moving it along the globe keeps its real size,
      unlike a flat map. { f, fill, at: [lon, lat], shape, carrying, onMove } */
   let ghost = null;
+  /* History mode draws its own layers: { under(env), over(env), hit(x, y), hover(item, xy), click(item), busy() } */
+  let overlay = null;
   let sunLL = [0, 0], showNight = true, showDecor = true;
   function updateNight() { sunLL = subsolarPoint(); dirty = true; }
   /* Night is worked out per pixel on a small offscreen image (a quarter of the screen size) and stretched over
@@ -255,6 +257,8 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
       ctx.restore();
     }
     ctx.strokeStyle = 'rgba(37,72,90,0.75)'; ctx.lineWidth = 0.5; ctx.stroke(outline('borders'));
+    const env = overlay && { ctx, path, projection, r, cx, cy, W, H, scale, rot, moving, facing: (ll) => angDist(ll, vc) < Math.PI / 2 - 0.02 };
+    if (overlay) overlay.under(env);
 
     if (glowF && glowF !== selected) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke(outline(glowF)); }
     if (hovered) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke(outline(hovered)); }
@@ -358,6 +362,7 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
       if (big) { ctx.fillRect(x + rr + 5, y + 7, tw, 1.5); }
       pin.box = { x, y, r: rr + 5, x2: x + rr + 8 + tw, y1: y - 10, y2: y + 10 };
     }
+    if (overlay) overlay.over(env);
     dirty = false;
   }
 
@@ -411,6 +416,13 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
       const ll = projection.invert([e.offsetX, e.offsetY]);
       onCoords(ll && angDist(ll, [-rot[0], -rot[1]]) < Math.PI / 2 ? [ll[1], ll[0]] : null);
     }
+    const oh = overlay?.hit(e.offsetX, e.offsetY);
+    overlay?.hover(oh || null, [e.offsetX, e.offsetY]);
+    if (oh) {
+      if (hovered) { hovered = null; dirty = true; onHover(null); }
+      canvas.style.cursor = 'pointer';
+      return;
+    }
     const hp = placeHit(e.offsetX, e.offsetY);
     if (hp !== hoverPlace) { hoverPlace = hp; dirty = true; }
     if (hp) {
@@ -438,6 +450,7 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
     if (pin?.hover) { pin.hover = false; dirty = true; }
     if (hoverPlace) { hoverPlace = null; dirty = true; }
     onCoords?.(null);
+    overlay?.hover(null);
     onHover(null);
   });
   canvas.addEventListener('click', (e) => {
@@ -451,6 +464,8 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
       ghost.onMove?.(ghost.carrying, ghost.carrying ? null : featureAtLL(ghost.at));
       return;
     }
+    const oh = overlay?.hit(e.offsetX, e.offsetY);
+    if (oh) { overlay.click(oh); return; }
     const hp = placeHit(e.offsetX, e.offsetY);
     if (hp) { onPlaceClick?.(hp); return; }
     if (pinHit(e.offsetX, e.offsetY)) { onPinClick?.(); return; }
@@ -601,14 +616,14 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
 
   /* ---------- main loop ---------- */
   function frame(now) {
-    if (spinning && !hovered && !dragging && !flying && !selected && !ghost && !activePlace && !mark) {
+    if (spinning && !hovered && !dragging && !flying && !selected && !ghost && !activePlace && !mark && !overlay) {
       rot[0] += 0.12; // about 7 degrees a second
       markMoving();
-    } else if (!spinning && !selected && !ghost && !activePlace && !mark && !dragging && !flying && !hovered && !reduce && resumeAt && now > resumeAt) {
+    } else if (!spinning && !selected && !ghost && !activePlace && !mark && !overlay && !dragging && !flying && !hovered && !reduce && resumeAt && now > resumeAt) {
       spinning = true;
     }
     if (moving && now - lastMove > 180) { moving = false; dirty = true; }
-    if ((glowF && !reduce) || artFading) dirty = true;
+    if ((glowF && !reduce) || artFading || overlay?.busy()) dirty = true;
     if (!moving && !dragging && !flying && detail.key === viewKey && !detail.ready) buildDetail(6);
     if (dirty) draw();
     requestAnimationFrame(frame);
@@ -643,6 +658,10 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
       if (which === 2) art2 = next; else art = next;
       dirty = true;
     },
+    /** History mode's layers (see `overlay` above); null to remove. */
+    setOverlay(o) { overlay = o || null; if (o) spinning = false; dirty = true; },
+    redraw() { dirty = true; },
+    flyToLL: (latlon, z, dur) => flyTo([latlon[1], latlon[0]], z, dur),
     resize, setArea, select, selectSecond, setPin, setPinOpen, pinPoint, setPlaces, setActivePlace, setMark, flyToPoint,
     recAt: (latlon) => featureAtLL([latlon[1], latlon[0]])?.rec || null, focusFeature, focusPair, focusPoint,
     reset() { select(null); setPin(null); flyTo([-rot[0], 12], 1, 900).then(() => { spinning = !reduce; }); },

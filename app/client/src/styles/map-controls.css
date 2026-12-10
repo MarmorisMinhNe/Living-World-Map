@@ -1,0 +1,27 @@
+/* ---------- colour the map by a statistic ---------- */
+.layers{background:rgba(6,30,46,.86);border:1px solid var(--line);border-radius:14px;padding:10px 12px 12px;display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center}
+.layers label{font-size:13px;color:var(--mute)}
+#colorBy{font:600 14px Inter,sans-serif;color:var(--ink);background:#0b2a3d;border:1px solid #2a5670;border-radius:9px;padding:7px 9px;width:100%;cursor:pointer}
+#colorBy:focus-visible{outline:2px solid var(--sun);outline-offset:1px}
+#legend{grid-column:1/-1}
+#legend .strip{display:flex;gap:2px;height:10px}
+#legend .strip i{flex:1;border-radius:2px}
+#legend .strip i:first-child{border-radius:4px 2px 2px 4px}
+#legend .strip i:last-child{border-radius:2px 4px 4px 2px}
+#legend .ticks{position:relative;height:16px;margin-top:3px}
+#legend .ticks span{position:absolute;transform:translateX(-50%);font-size:11.5px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+#legend .keys{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12.5px;color:#cfe3ec}
+#legend .keys span{display:inline-flex;align-items:center;gap:5px}
+#legend .keys i{width:10px;height:10px;border-radius:3px;display:inline-block}
+#legend .keys .yr{color:var(--mute);margin-left:auto}
+#tip .m{font-size:13px;color:#132733;margin-top:4px}
+#tip .fav{margin-left:auto;color:#b4471c}
+
+/* ---------- picking a second country ---------- */
+.pickbar{position:absolute;z-index:8;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));background:#fffaf0;color:#132733;border-radius:12px;padding:10px 12px 10px 16px;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;gap:12px;align-items:center;max-width:min(520px,calc(100% - 32px));font-size:14px}
+.pickbar button{font:600 13px Inter,sans-serif;color:#fff;background:#132733;border:0;border-radius:8px;padding:7px 11px;cursor:pointer;flex:none}
+
+/* ---------- search: favourites and recent ---------- */
+#res li.head{font:700 11.5px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:8px 10px 2px;cursor:default}
+#res li.head:hover{background:none}
+#res .fav{font-style:normal;color:var(--sun)}
