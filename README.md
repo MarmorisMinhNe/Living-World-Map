@@ -266,6 +266,7 @@ client/                 the website (Vite)
     main.js             starts the page and wires everything together
     globe/              the globe and what is drawn on it
       globe.js            turning, zooming, countries, night, labels, markers
+      outline.js          fast outlines drawn while the globe moves
       highlight.js        the picked country as colour, flag or nature
       decor.js            stars, nebula, city lights, aurora, planes, ships
       clouds.js           drifting clouds

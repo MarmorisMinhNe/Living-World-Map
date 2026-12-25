@@ -117,6 +117,7 @@ export function startDecor(spaceCanvas, fxCanvas, globe, { reduce, countries }) 
     W = innerWidth; H = innerHeight;
     for (const c of [spaceCanvas, fxCanvas]) { c.width = W * dpr; c.height = H * dpr; }
     paintSky();
+    spaceAt = -Infinity; // resizing cleared the canvas
     seed = 11;
     stars = Array.from({ length: Math.round((W * H) / 5200) }, () => ({ x: rnd() * W, y: rnd() * H, r: 0.35 + rnd() ** 3 * 1.3, a: 0.25 + rnd() * 0.55, s: 0.4 + rnd() * 1.6, p: rnd() * 6.3, warm: rnd() < 0.15 }));
     /* a handful of bright stars with soft cross-shaped flares that shimmer slowly */
@@ -377,8 +378,11 @@ export function startDecor(spaceCanvas, fxCanvas, globe, { reduce, countries }) 
     fctx.globalAlpha = 1;
   }
 
+  /* the stars only twinkle and drift slowly, so half the frames are enough (all of them for a shooting star) */
+  const SPACE_MS = reduce ? 500 : 30;
+  let spaceAt = -Infinity;
   function frame(t) {
-    drawSpace(t);
+    if (shooting || t - spaceAt > SPACE_MS) { spaceAt = t; drawSpace(t); }
     drawFx(t);
     requestAnimationFrame(frame);
   }
@@ -388,7 +392,7 @@ export function startDecor(spaceCanvas, fxCanvas, globe, { reduce, countries }) 
 
   return {
     refresh() { buildLights(); buildFlights(); },
-    set on(v) { on = v; },
+    set on(v) { on = v; spaceAt = -Infinity; },
     get on() { return on; },
   };
 }

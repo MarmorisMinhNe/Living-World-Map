@@ -12,7 +12,9 @@ html,body{height:100%;margin:0}
 body{background:radial-gradient(ellipse at 50% 45%,#0d3b57 0%,#061a2a 55%,#030d16 100%) fixed var(--deep);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
 #app{position:fixed;inset:0;overflow:hidden}
 #sky,#globe,#space,#fx{position:absolute;inset:0;width:100%;height:100%;display:block}
-#sky,#space,#fx{pointer-events:none}
+#sky,#space,#fx{pointer-events:none;opacity:0;transition:opacity 1.2s}
+.extras-in #sky,.extras-in #space,.extras-in #fx{opacity:1}
+.reduce #sky,.reduce #space,.reduce #fx{transition:none}
 #globe{cursor:grab;touch-action:none}
 #globe:active{cursor:grabbing}
 .sphere{fill:rgba(120,210,235,.07);pointer-events:none}

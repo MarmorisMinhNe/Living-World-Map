@@ -9,8 +9,8 @@ import { createPanel } from './panels/panel.js';
 import { HL_MODES, loadFlag, loadNature, loadWater, waterFor } from './globe/highlight.js';
 import { fmtLatLon, parseCoords, PLACE_KINDS, PLACES } from './data/places.js';
 import { createQuiz } from './panels/quiz.js';
-import { createHistory } from './history/history.js';
 import { saved } from './lib/saved.js';
+import SHAPE_REGIONS from './data/shape-regions.json';
 import { colorForValue, globeFill, COMPARE, legendFor, MEASURES, NO_DATA, REGIONS, regionColor } from './lib/theme.js';
 import { $, clamp, esc, flagFallback, flagHTML, fmtBig, num } from './lib/util.js';
 
@@ -712,14 +712,17 @@ $('#zin').onclick = () => globe?.zoomBy(1.6);
 $('#zout').onclick = () => globe?.zoomBy(1 / 1.6);
 $('#zreset').onclick = () => { if (history?.active) history.close(); else if (cur || comparing) closePanel(); else globe?.reset(); };
 /* decorations on or off (stars, city lights, sun glint, aurora, flights, polar ice) */
+let decorOn = true;
+try { decorOn = localStorage.getItem('wm:decor') !== '0'; } catch { /* fine */ }
 function setDecor(v, save = true) {
-  if (!globe || !decor) return;
-  decor.on = v;
+  if (!globe) return;
+  decorOn = v;
+  if (decor) decor.on = v; // null until the globe has finished appearing
   globe.setDecor(v);
   $('#zdecor').setAttribute('aria-pressed', String(v));
   if (save) try { localStorage.setItem('wm:decor', v ? '1' : '0'); } catch { /* fine */ }
 }
-$('#zdecor').onclick = () => setDecor(!decor?.on);
+$('#zdecor').onclick = () => setDecor(!decorOn);
 $('#znight').onclick = () => {
   if (!globe) return;
   globe.setNight(!globe.night);
@@ -748,7 +751,9 @@ addEventListener('resize', () => {
 
 /* ---------- History mode: empires through time ---------- */
 let nightBefore = true, decorBefore = true;
-function makeHistory() {
+async function makeHistory() {
+  /* its own download: most visits never open History, so the globe shouldn't wait for it */
+  const { createHistory } = await import('./history/history.js');
   return createHistory({
     globe,
     reduce,
@@ -776,7 +781,7 @@ function makeHistory() {
       nightBefore = globe.night;
       globe.setNight(false);
       /* no city lights, planes or Places pins from today over an ancient map */
-      decorBefore = !!decor?.on;
+      decorBefore = decorOn;
       setDecor(false, false);
       globe.setPlaces([]);
       globe.setArea(viewArea());
@@ -801,17 +806,17 @@ $('#historyBtn').onclick = () => {
 };
 
 /* ---------- start ---------- */
+/* The order matters for how fast the page feels: an empty ocean at once, then the light map with its countries
+   popping up, while the detailed map and the country list load. The decorations start last. */
+const regionOfShape = new Map(Object.entries(SHAPE_REGIONS).flatMap(([region, keys]) => keys.map((k) => [k, region])));
+const firstFill = (f) => { const k = f.id || f.properties.name; return measure === 'region' && regionOfShape.has(k) ? regionColor(regionOfShape.get(k), k) : NO_DATA; };
+/** Wait for a quiet moment (or half a second at most), so heavy set-up steps don't run back to back. */
+const quiet = () => new Promise((resolve) => { if (window.requestIdleCallback) requestIdleCallback(resolve, { timeout: 500 }); else setTimeout(resolve, 60); });
+
 (async function init() {
   const banner = $('#banner');
-  const getShapes = (file) => fetch(`/${file}`).then((r) => { if (!r.ok) throw new Error(`${file} missing (HTTP ${r.status})`); return r.json(); }).catch((err) => err);
-  const [topo, lightTopo] = await Promise.all([getShapes('maps/countries-50m.json'), getShapes('maps/countries-110m.json'), loadCountries()]);
-  const failed = [topo, lightTopo].find((t) => t instanceof Error);
-  if (failed) {
-    banner.textContent = `The map shapes could not be loaded: ${failed.message}. Check the files in client/public/.`;
-    banner.hidden = false;
-    return;
-  }
-  globe = createGlobe($('#globe'), topo, lightTopo, {
+  const getShapes = (file, opts) => fetch(`/${file}`, opts).then((r) => { if (!r.ok) throw new Error(`${file} missing (HTTP ${r.status})`); return r.json(); }).catch((err) => err);
+  globe = createGlobe($('#globe'), {
     reduce,
     onHover: (f, xy) => (history?.active ? history.hoverCountry(f, xy) : showTip(f, xy)),
     onPinHover: (name, xy) => showPinTip(name, xy),
@@ -827,20 +832,30 @@ $('#historyBtn').onclick = () => {
     },
   });
   globe.setArea(viewArea());
+  setDecor(decorOn, false);
+
+  const lightMap = getShapes('maps/countries-110m.json');
+  const fullMap = getShapes('maps/countries-50m.json', { priority: 'low' });
+  const list = loadCountries();
+  const lightTopo = await lightMap;
+  if (!(lightTopo instanceof Error)) globe.showLand(lightTopo, firstFill);
+  const topo = await fullMap;
+  const failed = [topo, lightTopo].find((t) => t instanceof Error);
+  if (failed) {
+    banner.textContent = `The map shapes could not be loaded: ${failed.message}. Check the files in client/public/.`;
+    banner.hidden = false;
+    return;
+  }
+  await Promise.all([globe.prepareDetail(topo), list]);
+  globe.goLive();
   globe.setPlaces(placeRecs);
-  history = makeHistory();
+  attachRecords();
+  if (cur) select(cur); // picked from the search box while the map was still loading
   /* fetch the rivers and lakes early, so the Nature look shows up at once */
   if (hlMode === 'nature') loadWater();
-  attachRecords();
-  startClouds($('#sky'), globe, { reduce });
-  decor = startDecor($('#space'), $('#fx'), globe, { reduce, countries: () => countries });
-  decor.refresh();
-  let decorOn = true;
-  try { decorOn = localStorage.getItem('wm:decor') !== '0'; } catch { /* fine */ }
-  setDecor(decorOn, false);
+  startExtras();
   /* #VNM opens Vietnam; #VNM-LAO opens a comparison */
   const rawHash = decodeURIComponent((location.hash || '').slice(1));
-  if (rawHash.startsWith('empire:')) setTimeout(() => history.openFromHash(rawHash), 300);
   if (rawHash.startsWith('place:')) { const P = placeRecs.find((x) => x.id === rawHash.slice(6)); if (P) setTimeout(() => openPlace(P), 300); }
   const [h1, h2] = rawHash.toUpperCase().split('-');
   if (h1 && byIso3.has(h1)) {
@@ -850,5 +865,22 @@ $('#historyBtn').onclick = () => {
     }, 300);
   }
 })();
+
+/** Clouds, stars, city lights and the rest fade in once the countries are there, one step at a time. */
+async function startExtras() {
+  const rawHash = decodeURIComponent((location.hash || '').slice(1));
+  const openHistory = async () => { history = await makeHistory(); };
+  if (rawHash.startsWith('empire:')) { await openHistory(); history.openFromHash(rawHash); }
+  await globe.introDone;
+  await quiet();
+  startClouds($('#sky'), globe, { reduce });
+  await quiet();
+  decor = startDecor($('#space'), $('#fx'), globe, { reduce, countries: () => countries });
+  decor.on = decorOn;
+  decor.refresh();
+  document.body.classList.add('extras-in');
+  await quiet();
+  if (!history) await openHistory();
+}
 
 window.__map = { get history() { return history; }, select: (c) => { const r = byIso3.get(c); if (r) select(r); }, byIso3, get globe() { return globe; }, compare: (a, b) => { select(byIso3.get(a)); comparing = { a: byIso3.get(a), b: byIso3.get(b) }; showPair(); } };

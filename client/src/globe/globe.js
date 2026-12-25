@@ -2,6 +2,7 @@ import * as d3 from 'd3';
 import * as topojson from 'topojson-client';
 import { clamp, angDist } from '../lib/util.js';
 import { drawFlag, drawNature, drawNatureLabels } from './highlight.js';
+import { packShape, trace, viewOf } from './outline.js';
 
 /** Where the sun is overhead right now, as [longitude, latitude]. Accurate to well under a degree. */
 export function subsolarPoint(date = new Date()) {
@@ -22,50 +23,67 @@ export function subsolarPoint(date = new Date()) {
  * - Spins slowly on its own; stops while the pointer is over it, while dragging, and while a country is open.
  * - Drag to turn it, scroll or pinch to zoom.
  * - While it moves it draws a lighter copy of the borders so it stays smooth; at rest it draws full detail.
+ * - It starts as an empty ocean. showLand() makes the light countries pop up one after another, prepareDetail()
+ *   gets the detailed shapes ready in small steps meanwhile, and goLive() makes the countries clickable.
  * Callbacks: onHover(feature|null, [x, y]), onClick(feature|null), onPinHover(name, [x, y]) and onPinClick() for the capital badge.
  */
-export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick, onPinHover, onPinClick, onPlaceHover, onPlaceClick, onCoords }) {
+const BALL_MS = 500, WAVE_MS = 1100, POP_MS = 420, SETTLE_MS = 500; // the loading animation, step by step
+const keyOf = (f) => f.id || f.properties.name;
+const isIce = (g) => g.id === '010'; // Antarctica is drawn as ice, not a country
+const collection = (geometries) => ({ type: 'GeometryCollection', geometries });
+/** Let the browser draw and answer clicks before carrying on. */
+const breathe = () => new Promise((resolve) => { setTimeout(resolve); });
+
+/** A property worked out the first time it is read, then kept. */
+function lazy(o, name, make) {
+  Object.defineProperty(o, name, { configurable: true, enumerable: true, get() { const value = make(); Object.defineProperty(o, name, { value, enumerable: true, writable: true }); return value; } });
+}
+/** A circle on the sphere that holds the whole country (bc its centre, br its radius), to skip countries out of view. */
+function addCircle(f) {
+  const rings = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates.flat() : f.geometry.coordinates;
+  let x = 0, y = 0, z = 0;
+  for (const ring of rings) for (const [lon, lat] of ring) {
+    const a = lon * Math.PI / 180, b = lat * Math.PI / 180, c = Math.cos(b);
+    x += c * Math.cos(a); y += c * Math.sin(a); z += Math.sin(b);
+  }
+  f.bc = [Math.atan2(y, x) * 180 / Math.PI, Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI];
+  let br = 0;
+  for (const ring of rings) for (let i = 0; i < ring.length; i += 3) br = Math.max(br, angDist(f.bc, ring[i]));
+  f.br = br + 0.01;
+}
+/** Everything else a country needs. Only worked out when it is used, because all of it at once froze the page. */
+function addDetails(f) {
+  addCircle(f);
+  /* Zoom target: the largest piece plus nearby pieces (France, not French Guiana). */
+  lazy(f, 'pieces', () => {
+    const polys = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates];
+    return polys.map((c) => ({ type: 'Polygon', coordinates: c })).map((g) => ({ g, a: d3.geoArea(g), c: d3.geoCentroid(g) })).sort((a, b) => b.a - a.a);
+  });
+  lazy(f, 'main', () => f.pieces[0].g);
+  lazy(f, 'focusParts', () => {
+    const main = f.pieces[0], reach = Math.sqrt(main.a) * 1.6 + 0.02;
+    return f.pieces.filter((p) => p === main || d3.geoDistance(p.c, main.c) < reach).map((p) => p.g);
+  });
+  lazy(f, 'center', () => d3.geoCentroid({ type: 'MultiPolygon', coordinates: f.focusParts.map((g) => g.coordinates) }));
+  lazy(f, 'bounds', () => d3.geoBounds(f));
+  lazy(f, 'area', () => d3.geoArea(f));
+}
+
+export function createGlobe(canvas, { reduce, onHover, onClick, onPinHover, onPinClick, onPlaceHover, onPlaceClick, onCoords }) {
   const ctx = canvas.getContext('2d');
-  const geoms = topo.objects.countries.geometries.filter((g) => g.id !== '010'); // Antarctica is drawn as ice, not a country
-  const antarctica = topojson.feature(topo, { type: 'GeometryCollection', geometries: topo.objects.countries.geometries.filter((g) => g.id === '010') });
-  const antarcticaLight = topojson.feature(lightTopo, { type: 'GeometryCollection', geometries: lightTopo.objects.countries.geometries.filter((g) => g.id === '010') });
   /* Arctic sea ice: a solid white cap with a ragged edge (like the real winter ice), plus a few faint rings that soften it */
   const iceRadius = (lon) => { const t = lon * Math.PI / 180; return 19 + 3.5 * Math.sin(3 * t + 0.6) + 2 * Math.sin(7 * t + 2.1) + 1.2 * Math.sin(13 * t); };
-  const iceShape = (grow) => {
-    const ring = d3.range(-180, 180.01, 2).map((lon) => [lon, 90 - (iceRadius(lon) + grow)]);
-    let shape = { type: 'Polygon', coordinates: [ring] };
-    if (d3.geoArea(shape) > 2 * Math.PI) shape = { type: 'Polygon', coordinates: [ring.slice().reverse()] };
-    return shape;
-  };
+  const iceShape = (grow) => packShape({ type: 'Polygon', coordinates: [d3.range(-180, 180.01, 2).map((lon) => [lon, 90 - (iceRadius(lon) + grow)])] });
   const arcticIce = iceShape(0), arcticCore = iceShape(-6);
-  const full = topojson.feature(topo, { type: 'GeometryCollection', geometries: geoms }).features;
-  const greenland = full.find((f) => f.id === '304');
-  /* A coarser copy of the borders (Natural Earth 1:110m) for drawing while the globe moves. Tiny islands missing
-     from it simply don't draw for that moment. */
-  const lightGeoms = lightTopo.objects.countries.geometries.filter((g) => g.id !== '010');
-  const lightById = new Map(topojson.feature(lightTopo, { type: 'GeometryCollection', geometries: lightGeoms }).features.map((f) => [f.id || f.properties.name, f]));
-  const fullBorders = topojson.mesh(topo, { type: 'GeometryCollection', geometries: geoms }, (a, b) => a !== b);
-  const lightBorders = topojson.mesh(lightTopo, { type: 'GeometryCollection', geometries: lightGeoms }, (a, b) => a !== b);
-  const graticule = d3.geoGraticule10();
+  const graticule = packShape(d3.geoGraticule10());
 
-  full.forEach((f) => {
-    f.light = lightById.get(f.id || f.properties.name) || null;
-    /* Zoom target: the largest piece plus nearby pieces (France, not French Guiana). */
-    const polys = f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates];
-    const parts = polys.map((c) => ({ type: 'Polygon', coordinates: c })).map((g) => ({ g, a: d3.geoArea(g), c: d3.geoCentroid(g) })).sort((a, b) => b.a - a.a);
-    const main = parts[0];
-    const reach = Math.sqrt(main.a) * 1.6 + 0.02;
-    f.focusParts = parts.filter((p) => p === main || d3.geoDistance(p.c, main.c) < reach).map((p) => p.g);
-    f.main = main.g;
-    f.center = d3.geoCentroid({ type: 'MultiPolygon', coordinates: f.focusParts.map((g) => g.coordinates) });
-    f.bounds = d3.geoBounds(f);
-    f.area = d3.geoArea(f);
-    /* a circle on the sphere that holds the whole country, to skip countries that are out of view */
-    f.bc = d3.geoCentroid(f);
-    let br = 0;
-    for (const poly of polys) for (const ring of poly) for (let i = 0; i < ring.length; i += 3) br = Math.max(br, d3.geoDistance(f.bc, ring[i]));
-    f.br = br + 0.01;
-  });
+  /* The countries being drawn: first the light shapes, then (after goLive) the detailed ones, each with its light
+     copy (Natural Earth 1:110m) for drawing while the globe moves. Tiny islands missing from the light map simply
+     don't draw for that moment. */
+  let full = [], greenland = null, live = false;
+  const lightShapes = new Map();            // country key, 'borders' or 'ant' -> prepared light outline
+  let next = null;                          // the detailed shapes, waiting for goLive()
+  let antarctica = null, fullBorders = null;
 
   const projection = d3.geoOrthographic().clipAngle(90).precision(0.6);
   const path = d3.geoPath(projection, ctx);
@@ -76,13 +94,17 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
      the capital badge) cost almost nothing. While the globe moves we draw the lighter 1:110m outlines. When it
      stops, the detailed 1:50m outlines are built a few countries per frame (about 6 ms at a time), then swapped
      in, so there is no freeze at the end of a zoom. */
-  let viewKey = '';
+  let viewKey = '', globeView = null;
   let light = { key: '', paths: new Map() };
   let detail = { key: '', list: [], i: 0, paths: new Map(), borders: null, ant: null, ready: false };
   function lightPath(f) {
     if (light.key !== viewKey) light = { key: viewKey, paths: new Map() };
     let p2 = light.paths.get(f);
-    if (!p2) { const shape = f === 'borders' ? lightBorders : f === 'ant' ? antarcticaLight : f.light || f; light.paths.set(f, (p2 = toPath2D(shape))); }
+    if (!p2) {
+      const shape = lightShapes.get(typeof f === 'string' ? f : keyOf(f));
+      if (shape) trace(p2 = new Path2D(), shape, globeView); else p2 = toPath2D(f);
+      light.paths.set(f, p2);
+    }
     return p2;
   }
   /** The outline to draw for a country (or 'borders', 'ant'): detailed once it's built for this view, else light. */
@@ -124,7 +146,7 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
   const nightCanvas = document.createElement('canvas');
   const nctx = nightCanvas.getContext('2d');
   let nightImg = null;
-  function drawNight(cx, cy, R) {
+  function drawNight(cx, cy, R, alpha) {
     const STEP = 4;
     const x0 = Math.max(0, Math.floor((cx - R) / STEP) * STEP), y0 = Math.max(0, Math.floor((cy - R) / STEP) * STEP);
     const x1 = Math.min(W, cx + R), y1 = Math.min(H, cy + R);
@@ -153,12 +175,74 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
     nctx.putImageData(nightImg, 0, 0);
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
-    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingEnabled = true; ctx.globalAlpha = alpha;
     ctx.drawImage(nightCanvas, x0, y0, w * STEP, h * STEP);
     ctx.restore();
   }
   let spinning = !reduce, dragging = false, flying = false, resumeAt = 0;
   let dirty = true, moving = false, lastMove = 0;
+
+  /* ---------- loading animation: the ocean fades in, countries pop up outwards from the middle, then ice and night ---------- */
+  const born = performance.now();
+  let landAt = Infinity, delays = new Map(), introOver = false, tellIntro;
+  const introDone = new Promise((resolve) => { tellIntro = resolve; });
+  const step01 = (now, from, dur) => (reduce ? +(now >= from) : clamp((now - from) / dur, 0, 1));
+  /** The light map has arrived: colour it and start the countries appearing. */
+  function showLand(lightTopo, fillOf) {
+    const all = lightTopo.objects.countries.geometries;
+    const geoms = all.filter((g) => !isIce(g));
+    full = topojson.feature(lightTopo, collection(geoms)).features;
+    const vc = [-rot[0], -rot[1]];
+    for (const f of full) {
+      addCircle(f);
+      f.light = f; f.fill = fillOf(f);
+      lightShapes.set(keyOf(f), packShape(f.geometry));
+      delays.set(keyOf(f), clamp(angDist(f.bc, vc) / (Math.PI / 2), 0, 1) * WAVE_MS);
+    }
+    greenland = full.find((f) => f.id === '304');
+    lightShapes.set('borders', packShape(topojson.mesh(lightTopo, collection(geoms), (a, b) => a !== b)));
+    for (const f of topojson.feature(lightTopo, collection(all.filter(isIce))).features) lightShapes.set('ant', packShape(f.geometry));
+    landAt = performance.now();
+    dirty = true;
+  }
+  /** Decode the detailed map a few milliseconds at a time, so the animation keeps running. */
+  async function prepareDetail(topo) {
+    const all = topo.objects.countries.geometries, geoms = all.filter((g) => !isIce(g));
+    const list = [];
+    let t0 = performance.now();
+    for (const g of geoms) {
+      if (performance.now() - t0 > 6) { await breathe(); t0 = performance.now(); }
+      const f = topojson.feature(topo, g);
+      addDetails(f);
+      list.push(f);
+    }
+    await breathe();
+    fullBorders = topojson.mesh(topo, collection(geoms), (a, b) => a !== b);
+    antarctica = topojson.feature(topo, collection(all.filter(isIce)));
+    next = list;
+  }
+  /** Swap in the detailed countries. From here on they can be hovered and clicked. */
+  function goLive() {
+    const lights = new Map(full.map((f) => [keyOf(f), f]));
+    for (const f of next) { f.light = lights.get(keyOf(f)) || null; f.fill = f.light?.fill; }
+    full = next; next = null; live = true;
+    greenland = full.find((f) => f.id === '304');
+    light = { key: '', paths: new Map() };
+    detail = { key: '', list: [], i: 0, paths: new Map(), borders: null, ant: null, ready: false };
+    dirty = true;
+    warmUp();
+  }
+  /** Work out the rest in quiet moments, so the first hover and the first click don't have to wait for it. */
+  async function warmUp() {
+    await introDone;
+    let t0 = performance.now();
+    for (const f of full) {
+      if (performance.now() - t0 > 4) { await breathe(); t0 = performance.now(); }
+      void f.bounds;
+      if (performance.now() - t0 > 4) { await breathe(); t0 = performance.now(); }
+      void f.center;
+    }
+  }
 
   function resize(area) {
     dpr = Math.min(devicePixelRatio || 1, 2);
@@ -177,10 +261,15 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
     apply();
     /* coarser curve smoothing for the light outlines: at high zoom the fine setting adds thousands of points */
     projection.precision(2.5);
+    const now = performance.now();
     viewKey = `${rot.map((v) => v.toFixed(4))},${scale.toFixed(5)},${projection.translate().map((v) => v.toFixed(1))},${W},${H}`;
     const r = base * scale, [cx, cy] = projection.translate();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    globeView = viewOf(rot, r, cx, cy);
+    const ball = step01(now, born, BALL_MS);
+    const settle = introOver ? 1 : step01(now, landAt + WAVE_MS + POP_MS * 0.5, SETTLE_MS); // borders, ice and night
+    canvas.style.opacity = ball < 1 ? d3.easeCubicOut(ball) : '';
 
     /* soft atmosphere ring */
     const glow = ctx.createRadialGradient(cx, cy, r * 0.96, cx, cy, r * 1.12);
@@ -193,22 +282,24 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
     const sea = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
     sea.addColorStop(0, '#1d7fa6'); sea.addColorStop(1, '#073550');
     ctx.fillStyle = sea;
-    ctx.beginPath(); path({ type: 'Sphere' }); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
 
-    if (scale < 6) { ctx.beginPath(); path(graticule); ctx.strokeStyle = 'rgba(160,220,240,0.10)'; ctx.lineWidth = 0.7; ctx.stroke(); }
+    if (scale < 6) { ctx.beginPath(); trace(ctx, graticule, globeView); ctx.strokeStyle = 'rgba(160,220,240,0.10)'; ctx.lineWidth = 0.7; ctx.stroke(); }
 
     /* polar ice: Arctic sea ice fading out at its edge, and Antarctica as an ice sheet */
-    if (showDecor) {
+    if (showDecor && settle > 0) {
+      ctx.globalAlpha = settle;
       /* soft edge from two wide, faint strokes (a blur filter here made every frame slow) */
-      ctx.beginPath(); path(arcticIce);
+      ctx.beginPath(); trace(ctx, arcticIce, globeView);
       ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(226,240,249,0.09)';
       ctx.lineWidth = Math.max(6, r * 0.05); ctx.stroke();
       ctx.lineWidth = Math.max(3, r * 0.025); ctx.stroke();
       ctx.fillStyle = 'rgba(226,240,249,0.80)'; ctx.fill();
-      ctx.beginPath(); path(arcticCore); ctx.fillStyle = 'rgba(244,250,253,0.55)'; ctx.fill();
+      ctx.beginPath(); trace(ctx, arcticCore, globeView); ctx.fillStyle = 'rgba(244,250,253,0.55)'; ctx.fill();
       const ant = outline('ant');
       ctx.fillStyle = '#eef6fb'; ctx.fill(ant);
       ctx.strokeStyle = 'rgba(160,200,220,0.6)'; ctx.lineWidth = 0.6; ctx.stroke(ant);
+      ctx.globalAlpha = 1;
     }
 
     /* skip countries that can't be on screen: behind the globe, or outside the window when zoomed in */
@@ -226,6 +317,7 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
       const picked = f === selected || f === second;
       ctx.fillStyle = f === hovered && !picked ? '#fff1b8' : f === selected ? selectedFill : f === second ? secondFill : f.fill;
       ctx.globalAlpha = selected && !picked ? 0.72 : 1;
+      if (!introOver) { popUp(f, now); continue; }
       ctx.fill(outline(f));
     }
     ctx.globalAlpha = 1;
@@ -242,10 +334,10 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
       ctx.restore();
     }
     /* once still, start building the detailed outlines for this view */
-    if (!moving && detail.key !== viewKey) detail = { key: viewKey, list: shown, i: 0, paths: new Map(), borders: null, ant: null, ready: false };
+    if (live && !moving && detail.key !== viewKey) detail = { key: viewKey, list: shown, i: 0, paths: new Map(), borders: null, ant: null, ready: false };
     /* Greenland is almost all ice sheet: frost it over, unless it's picked or hovered */
     if (showDecor && greenland && greenland !== hovered && greenland !== selected && greenland !== second) {
-      ctx.fillStyle = 'rgba(238,246,251,0.82)'; ctx.fill(outline(greenland));
+      ctx.globalAlpha = settle; ctx.fillStyle = 'rgba(238,246,251,0.82)'; ctx.fill(outline(greenland)); ctx.globalAlpha = 1;
     }
     /* a neighbour lit up from the panel: fades in, then breathes gently */
     if (glowF && glowF !== selected) {
@@ -256,7 +348,8 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
       ctx.globalAlpha = a; ctx.fillStyle = glowFill; ctx.fill(outline(glowF));
       ctx.restore();
     }
-    ctx.strokeStyle = 'rgba(37,72,90,0.75)'; ctx.lineWidth = 0.5; ctx.stroke(outline('borders'));
+    ctx.strokeStyle = 'rgba(37,72,90,0.75)'; ctx.lineWidth = 0.5;
+    if (settle > 0) { ctx.globalAlpha = settle; ctx.stroke(outline('borders')); ctx.globalAlpha = 1; }
     const env = overlay && { ctx, path, projection, r, cx, cy, W, H, scale, rot, moving, facing: (ll) => angDist(ll, vc) < Math.PI / 2 - 0.02 };
     if (overlay) overlay.under(env);
 
@@ -271,13 +364,13 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
     }
 
     /* night side, from the real position of the sun */
-    if (showNight) drawNight(cx, cy, r);
+    if (showNight && settle > 0) drawNight(cx, cy, r, settle);
 
     /* rim shading so it reads as a ball */
     const rim = ctx.createRadialGradient(cx, cy, r * 0.82, cx, cy, r);
     rim.addColorStop(0, 'rgba(0,0,0,0)'); rim.addColorStop(1, 'rgba(0,15,30,0.22)');
     ctx.fillStyle = rim;
-    ctx.beginPath(); path({ type: 'Sphere' }); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
 
     const facing = (ll) => angDist(ll, [-rot[0], -rot[1]]) < Math.PI / 2 - 0.02;
     if (selected && art?.mode === 'nature' && art.nature) {
@@ -364,6 +457,20 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
     }
     if (overlay) overlay.over(env);
     dirty = false;
+    if (!introOver && ball === 1 && settle === 1) { introOver = true; dirty = true; tellIntro(); }
+  }
+  /** One country during the loading animation: it grows a little past its size, settles, and flashes as it lands. */
+  function popUp(f, now) {
+    const t = step01(now, landAt + (delays.get(keyOf(f)) ?? WAVE_MS), POP_MS);
+    if (t <= 0) return;
+    const shape = outline(f), a = ctx.globalAlpha;
+    if (t === 1) { ctx.fill(shape); return; }
+    const [x, y] = projection(f.bc) || [0, 0], k = 0.55 + 0.45 * d3.easeBackOut(t);
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y);
+    ctx.globalAlpha = a * Math.min(1, t * 2.5); ctx.fill(shape);
+    ctx.globalAlpha = a * 0.6 * (1 - t); ctx.fillStyle = '#fff1b8'; ctx.fill(shape);
+    ctx.restore();
   }
 
   /* ---------- interaction: d3.zoom gives drag, wheel and pinch in one ---------- */
@@ -396,6 +503,7 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
     return featureAtLL(ll);
   }
   function featureAtLL(ll) {
+    if (!live) return null; // still loading
     for (const f of full) {
       const b = f.bounds;
       const inLon = b[0][0] <= b[1][0] ? ll[0] >= b[0][0] && ll[0] <= b[1][0] : ll[0] >= b[0][0] || ll[0] <= b[1][0];
@@ -623,8 +731,8 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
       spinning = true;
     }
     if (moving && now - lastMove > 180) { moving = false; dirty = true; }
-    if ((glowF && !reduce) || artFading || overlay?.busy()) dirty = true;
-    if (!moving && !dragging && !flying && detail.key === viewKey && !detail.ready) buildDetail(6);
+    if ((glowF && !reduce) || artFading || !introOver || overlay?.busy()) dirty = true;
+    if (live && !moving && !dragging && !flying && detail.key === viewKey && !detail.ready) buildDetail(6);
     if (dirty) draw();
     requestAnimationFrame(frame);
   }
@@ -635,8 +743,10 @@ export function createGlobe(canvas, topo, lightTopo, { reduce, onHover, onClick,
   requestAnimationFrame(frame);
 
   return {
-    features: full,
-    setFills(fillOf) { for (const f of full) f.fill = fillOf(f); dirty = true; },
+    /** The clickable countries: none until goLive(). */
+    get features() { return live ? full : []; },
+    setFills(fillOf) { if (live) for (const f of full) f.fill = fillOf(f); dirty = true; },
+    showLand, prepareDetail, goLive, introDone,
     setNight(on) { showNight = on; dirty = true; },
     get night() { return showNight; },
     get decor() { return showDecor; },
