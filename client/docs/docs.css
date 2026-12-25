@@ -1,0 +1,6 @@
+/* A slim header in the site's colours above Swagger UI. */
+body { margin: 0; background: #fff; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 20px; background: #061a2a; font: 600 15px/1.4 Inter, system-ui, sans-serif; }
+.bar a { display: inline-flex; align-items: center; gap: 10px; color: #e8f4fa; text-decoration: none; }
+.bar a:hover, .bar a:focus-visible { text-decoration: underline; }
+.swagger-ui .info { margin: 28px 0; }

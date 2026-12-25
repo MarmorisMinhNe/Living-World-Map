@@ -1,21 +1,199 @@
+<div align="center">
+
+<img src="client/public/logo.svg" alt="" width="96" height="96">
+
 # Living World Map
 
-An interactive spinning globe. Drag to turn it, scroll to zoom. Hover a country to see its name, capital and population; click it to zoom in and open a panel with live data: population, GDP, life expectancy, inflation, current weather in the capital, local time, and exchange rates. Colour the globe by population, wealth, life expectancy, inflation or city living, with a legend. Each panel takes its country's flag colours and shows trend charts since 2000. Compare two countries side by side, star favourites, and find recent countries by clicking the empty search box (saved in your browser until accounts exist). The globe shows real day and night. A time slider replays any statistic from 2000 to today. Each panel has "Did you know?" facts, local news outlets with live headlines, and a True size button to carry the country's outline anywhere on the globe. A quiz (whole world or one region) asks you to find countries, name flags and capitals, and guess which is bigger. The selected country's capital gets a star badge: click it for a city card with a Wikipedia photo and summary, population, area, height, founding year, local time, sunrise and sunset, weather and the nearest capitals. The Places button lists 60 places of interest in tabs with a filter box and a Surprise me button: extremes like Everest and the Mariana Trench, mysteries like the Bermuda Triangle, natural wonders like Ha Long Bay, and wonders of the world including the New 7 Wonders and the Seven Wonders of the Ancient World, each with a marker and a short card; links like `#place:everest` open one. A readout shows the coordinates under the pointer, and typing coordinates such as `21.03, 105.85` in the search box flies there. The top-left box folds away (press / to search). Behind the globe a faint purple nebula drifts slowly, with a few shimmering stars. Decorations follow the real sun: city lights at night, the sun's glint on the ocean, a starfield, aurora near the poles, planes on great-circle routes, a few ships on real shipping lanes, polar ice and drifting clouds (the sparkle button turns them off).
+**Spin the globe, click any country and see it live:<br>its people, economy, weather and news,<br>or go back in time and watch empires rise and fall.**
+
+[![Live demo][badge-demo]][demo]
+[![API docs][badge-docs]][docs]
+[![Source][badge-source]][source]
+
+[![Tests][badge-tests]][tests]
+![Lighthouse accessibility: 100][badge-a11y]
+![Lighthouse best practices: 100][badge-practices]
+![Countries: 250][badge-countries]
+![Last commit][badge-commit]
+![Top language][badge-language]
+
+![Vite 6][badge-vite]
+![D3 7][badge-d3]
+![Node.js 20+][badge-node]
+![Express 5][badge-express]
+![MySQL 8][badge-mysql]
+![TiDB Cloud][badge-tidb]
+![Vercel][badge-vercel]
+![Cloudflare DNS][badge-cloudflare]
+
+<img src="docs/images/globe.jpg" alt="The globe, half in daylight and half in night with city lights, with clouds, ships and planes" width="820">
+
+</div>
+
+**Contents:** [Features](#features) · [How it works](#how-it-works) · [API](#api) · [History mode](#history-mode-empires-through-time) · [Run it on your computer](#run-it-on-your-computer) · [Deploy to Vercel](#deploy-to-vercel) · [Database](#database) · [Folders](#folders) · [Data and credits](#data-and-credits)
+
+## Features
+
+**Explore the globe**
+
+- Drag to turn, scroll to zoom, and hover a country for its name, capital and population.
+- Search for a country, a place or coordinates such as `21.03, 105.85` (press `/` to start typing).
+- Colour the map by population, wealth, life expectancy, inflation or city living, and replay any statistic from 2000 to today.
+- See real day and night, with city lights, aurora, clouds, planes and ships. The sparkle button turns the decorations off.
+
+**Open a country**
+
+- Live panel: population, GDP, life expectancy, inflation, weather, local time and exchange rates, in the colours of its flag.
+- Trend charts since 2000, "Did you know?" facts, local news outlets and live headlines.
+- Compare two countries side by side, or drag a country's outline across the globe to see its true size.
+- Show the country as a plain colour, its flag, or its nature: mountains, forests, deserts, rivers and lakes.
+- Click the capital's star for a city card with a photo, facts, sunrise, sunset and weather.
+- Favourites and recent countries are saved in your browser.
+
+**Go further**
+
+- **History:** watch empires grow and fall on a time slider. See [History mode](#history-mode-empires-through-time).
+- **Places:** 60 places of interest, from Everest and Ha Long Bay to the Seven Wonders of the Ancient World.
+- **Quiz:** find countries, name flags and capitals, and guess which is bigger, for the whole world or one region.
+
+**Links you can share:** `/#VNM` opens Vietnam, `/#VNM-THA` compares it with Thailand, `/#place:everest` opens a place, and `/#empire:rome@117` opens Rome in 117 AD.
+
+## How it works
+
+```mermaid
+flowchart LR
+  B["Browser<br>Vite, D3, Canvas"] -->|/api| E["Express API<br>Vercel Function"]
+  E <--> M[("MySQL<br>TiDB Cloud")]
+  C["Vercel Cron<br>once a day"] --> E
+  E --> S["World Bank, REST Countries,<br>Open-Meteo, ExchangeRate-API,<br>Google News, GDELT,<br>Wikipedia, Wikidata"]
+```
+
+The browser gets its data only from our own server. The server saves what it fetches in MySQL, and serves the saved copy if a source is down. None of the sources need an API key.
 
 | Part | Tools |
 | --- | --- |
 | Frontend (`client/`) | JavaScript, Vite, D3, Canvas |
 | Backend (`src/`) | JavaScript, Node.js, Express 5 |
-| Database (`db/`) | MySQL via Knex and `mysql2` |
+| Database (`db/`) | MySQL via Knex and `mysql2`; TiDB Cloud in production |
+| API docs (`client/docs/`) | OpenAPI 3.1, Swagger UI |
 | Daily refresh | Vercel Cron calling `/api/cron/refresh` |
-| Hosting | Vercel |
+| Tests (`test/`) | Vitest and Supertest, run on every push by GitHub Actions |
+| Hosting | Vercel, with the domain and its DNS at Cloudflare |
+
+## API
+
+A read-only JSON API that needs no key. **[Open the API docs][docs]** to read every field and try each route in the browser, or load [`openapi.json`](client/public/openapi.json) into Postman or another tool.
+
+```bash
+curl https://www.terradiscovery.dev/api/countries/VNM/weather
+```
+
+| Route | Returns | Cache |
+| --- | --- | --- |
+| `GET /api/countries` | Every country with its latest statistics | 1 hour |
+| `GET /api/countries/:iso3` | Full profile: facts, statistics, currencies with rates, neighbours, and how fresh each part is | 10 minutes |
+| `GET /api/countries/:iso3/history` | Every saved year of each statistic | 1 hour |
+| `GET /api/countries/:iso3/weather` | Current weather at the capital and its local time offset | 15 minutes |
+| `GET /api/countries/:iso3/news` | Live headlines from Google News, or GDELT if that fails | 30 minutes |
+| `GET /api/countries/:iso3/capital` | Capital city facts from Wikipedia and Wikidata | 1 week |
+| `GET /api/stats/:key/history` | One statistic for every country and year. Keys: `pop`, `gdp`, `gdppc`, `life`, `infl`, `urban` | 1 hour |
+| `GET /api/health` | Database status and the last successful fetch from each source | none |
+| `GET /api/cron/refresh` | Runs the daily refresh. Needs `Authorization: Bearer $CRON_SECRET` | none |
+
+`:iso3` is a 3-letter country code, such as `VNM`. Every error has the same shape:
+
+```json
+{ "error": "not_found", "message": "No country with code ZZZ." }
+```
+
+| Status | When |
+| --- | --- |
+| `400` | The country code or statistic key is badly formed |
+| `401` | The refresh was called without the right secret |
+| `404` | No such country, statistic or route |
+| `503` | The database, or a live source with no saved copy, cannot be reached |
+
+When you add or change a route, update `client/public/openapi.json` too. `npm test` fails if a route is missing from it.
+
+## History mode (empires through time)
+
+<img src="docs/images/rome.jpg" alt="The Roman Empire at its largest in 117 AD, with the time slider and the story panel" width="820">
+
+The **History** button opens an empire on the globe. Rome is the first: drag the time slider from 753 BC to 476 AD (plus an epilogue for Eastern Rome to 1453) and the border changes every time it really changed, with the ruler, capital and land area of that year. Rome is told in 5 eras (the Kingdom, the Republic and Carthage, Caesar and the Civil Wars, the Pax Romana, Crisis and Fall), with about 40 events and people between them: battles, murders, a route for Hannibal's march, a gladiator explainer, "Myth or fact?" stamps for famous stories that are legend or disputed, and a "meanwhile elsewhere" arrow (Rome reaches Han China in 166 AD). Play runs the whole history in about 40 seconds. Every era and event card has a **My notes** box where any visitor can write; notes autosave in that browser's localStorage (`wm:hnotes:<empire>:<era|event>:<id>`) until accounts exist. **Then and now** shows which of today's countries the empire covered, as ranges (an old border can be off a lot), and how many people live on that land today. Click any modern country while in History mode to see how much of it was Roman that year. Links like `#empire:rome@117` or `#empire:rome@-216:cannae` open a year or an event.
+
+**Ancient Greece** is the second empire (1600 BC to 30 BC, epilogue to independence in 1830), told in 5 eras: the Bronze Age, city-states and colonies, the Persian Wars and Golden Age, Athens against Sparta, and Alexander and the Hellenistic world. Because Greece was never one state, it adds **city-state pins** (each with its coin symbol; in 431–404 BC their rings show Athens' side in blue and Sparta's in red), Alexander's march as a line that grows along the slider, and a **Gods & heroes** switch that puts 16 myths at the real places they are set, each with "Real place" / "Legend" / "True" stamps. Its panel looks like a black-figure vase, with Michelangelo's David in the header. Links like `#empire:greece@-480:salamis` or `#empire:greece@-480:minotaur` open an event or a myth.
+
+**British Empire** is the third (1583 to 1997, epilogue to today), told in 5 eras and 25 events. The land has four colours for four kinds of rule, explained in a legend on the map. The **Independence flags** switch raises each country's flag in the year British rule ended (60 countries, from the USA in 1776 to Brunei in 1984); click a flag for how it happened. Every era has a "Who gained, who paid" box, and disputed numbers are given as ranges. Years are shown without "AD".
+
+| File | What it is |
+| --- | --- |
+| `client/src/history/rome.js` | **The words.** Eras, events, people, rulers, capitals. Every era and event has factual text in `note` (and `legacy` for eras); a new one left empty shows a dashed "Still to write" box |
+| `client/src/history/greece.js` | **Greece's words:** eras, events, `cities` (city-state pins and cards), `myths` (Gods & heroes pins, no year) |
+| `client/src/history/britain.js`, `independence.js` | **Britain's words:** eras, events, the colour `legend`, and the countries that left with their year and story (`flags`) |
+| `client/src/history/history.js` | The mode itself: slider, play, cards, visitor notes, drawing on the globe, and each empire's panel art (`ART`) |
+| `client/src/history/model.js` | The sums (which border is in force, share ranges, people today), tested in `test/history.test.js` |
+| `client/public/history/rome-borders.json`, `greece-borders.json`, `britain-borders.json` | Borders made by `node scripts/build-history.mjs` (one empire: `--only greece`) from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (Seshat Global History Databank, CC BY 4.0). Run it again only to add an empire or change the detail |
+| `client/src/history/roman-art.js`, `client/public/history/art/caesar-bust.webp` | Rome's panel look: green laurels and the Greek-key band (SVG), and Caesar's bust, cut out from the Met's public-domain photo of Andrea Ferrucci's *Julius Caesar* (about 1512–14) |
+| `client/src/history/greek-art.js`, `client/public/history/art/david-head-v2.webp` | Greece's vase look: the head of Michelangelo's *David* (cut out like Caesar), the black Greek-key band, and the black medallions of myth cards (SVG). The laurels are Rome's green ones |
+| `client/src/history/british-art.js`, `client/public/history/art/penny-black.webp` | Britain's look: the Penny Black stamp of 1840 (public domain, Wikimedia Commons) on a header with a perforated edge |
+
+## Run it on your computer
+
+You need Node.js 20 or newer and a MySQL 8 database (MariaDB works too).
+
+```bash
+npm install
+cp .env.example .env          # then put your MySQL connection in DATABASE_URL
+npm run db:seed               # creates the tables and loads every country (about a minute)
+npm run dev                   # API on :3001, site on http://localhost:5173, API docs on http://localhost:5173/docs/
+```
+
+Create the database first. Either run `db/schema.sql` in MySQL (it creates the database and all 11 tables), or just `CREATE DATABASE worldmap;` and let `npm run db:seed` create the tables. Both work, in either order.
+
+Other commands:
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Builds the site into `dist/` |
+| `npm start` | Serves the API and the built site on one port (3001) |
+| `npm run db:migrate` | Creates or updates the tables only |
+| `npm run refresh` | Runs the daily refresh by hand (`-- --force` refreshes everything) |
+| `npm test` | Runs the tests. Set `TEST_DATABASE_URL` to an empty throwaway database to include the API tests |
+
+No internet? `node test/mock-sources.js` starts a fake version of the data sources and prints the `*_URL` variables to point the app at it.
+
+## Deploy to Vercel
+
+1. Push this folder to a GitHub repository and import it in Vercel with the **Vite** preset. `vercel.json` builds the site into `dist/` (served from Vercel's CDN) and sends every `/api/...` request to `api/index.js`, which runs the Express app from `src/`.
+2. Create the database: in the Vercel Marketplace add **TiDB Cloud** (free Starter plan) to the project. When it asks, pick or create a cluster, create a database called `worldmap`, and choose the **General** framework. It adds `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD` and `TIDB_DATABASE` to the project, which the server reads directly (a `DATABASE_URL` works too).
+3. In the Vercel project settings, add `CRON_SECRET` (any long random string).
+4. Load the data once from your computer: copy those five `TIDB_...` values from Vercel (Settings, Environment Variables) into your `.env` in place of `DATABASE_URL`, then run `npm run db:seed`. Put your local `DATABASE_URL` back afterwards for local work.
+5. Deploy. The cron in `vercel.json` runs once a day at 20:00 UTC (3 AM in Vietnam), which the free Hobby plan allows.
+
+## Database
+
+Eleven tables, keyed on the 3-letter ISO code (`VNM`). See `db/migrations/` for the exact columns.
+
+| Table | Holds | Refreshed |
+| --- | --- | --- |
+| `countries` | Facts: names, capital and its coordinates, region, area, languages, flag, calling code | When older than 7 days |
+| `currencies`, `country_currencies` | Currencies and which countries use them | With the facts |
+| `country_borders` | Land neighbours | With the facts |
+| `indicators`, `indicator_values` | Six World Bank statistics, every year since 2000 kept | Daily (last 5 years); full history on seed |
+| `exchange_rates` | Rate per US dollar, one row per currency per day | Daily |
+| `weather_current` | Latest weather per country | On request, every 15 minutes at most |
+| `news_cache` | Latest headlines per country | On request, every 30 minutes at most |
+| `capital_cache` | Capital city facts from Wikipedia and Wikidata | On request, once a week at most |
+| `source_fetches` | Log of every call to an outside source | Every call |
 
 ## Folders
 
 ```
 client/                 the website (Vite)
-  index.html
+  index.html            the map page
+  docs/                 the API docs page (Swagger UI)
   public/               files served as they are
+    openapi.json        description of the API, read by the docs page
     maps/               country shapes (detailed and light)
     flags/              flag images
     nature/             land, rivers and lakes for the Nature look
@@ -36,98 +214,52 @@ client/                 the website (Vite)
     lib/                small helpers: API calls, saved favourites, colours, formatting
     styles/             one stylesheet per part, loaded in order by index.css
 src/                    the server (Express)
-api/index.js            runs the server as one Vercel Function
   routes/               the /api routes
   services/             reading and refreshing country data
   sources/              one file per outside data source
+api/index.js            runs the server as one Vercel Function
 db/                     MySQL schema and migrations
 data/                   bundled country facts used when REST Countries is down
 scripts/                seed, refresh, migrate, and one-off data builders
+.github/workflows/      runs the tests on every push
 test/                   tests and a fake version of the data sources
 ```
 
-Data comes from [REST Countries](https://restcountries.com), the [World Bank](https://data.worldbank.org), [Open-Meteo](https://open-meteo.com), [ExchangeRate-API](https://www.exchangerate-api.com) and, for live headlines, Google News RSS feeds with the [GDELT DOC API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) as a fallback, and [Wikipedia](https://www.wikipedia.org) with [Wikidata](https://www.wikidata.org) for capital cities. None of them need an API key. The browser only talks to our server, which saves everything in MySQL and serves the saved copy if a source is down.
+## Data and credits
 
-## History mode (empires through time)
-
-The **History** button opens an empire on the globe. Rome is the first: drag the time slider from 753 BC to 476 AD (plus an epilogue for Eastern Rome to 1453) and the border changes every time it really changed, with the ruler, capital and land area of that year. Rome is told in 5 eras (the Kingdom, the Republic and Carthage, Caesar and the Civil Wars, the Pax Romana, Crisis and Fall), with about 40 events and people between them: battles, murders, a route for Hannibal's march, a gladiator explainer, "Myth or fact?" stamps for famous stories that are legend or disputed, and a "meanwhile elsewhere" arrow (Rome reaches Han China in 166 AD). Play runs the whole history in about 40 seconds. Every era and event card has a **My notes** box where any visitor can write; notes autosave in that browser's localStorage (`wm:hnotes:<empire>:<era|event>:<id>`) until accounts exist. **Then and now** shows which of today's countries the empire covered, as ranges (an old border can be off a lot), and how many people live on that land today. Click any modern country while in History mode to see how much of it was Roman that year. Links like `#empire:rome@117` or `#empire:rome@-216:cannae` open a year or an event.
-
-**Ancient Greece** is the second empire (1600 BC to 30 BC, epilogue to independence in 1830), told in 5 eras: the Bronze Age, city-states and colonies, the Persian Wars and Golden Age, Athens against Sparta, and Alexander and the Hellenistic world. Because Greece was never one state, it adds **city-state pins** (each with its coin symbol; in 431–404 BC their rings show Athens' side in blue and Sparta's in red), Alexander's march as a line that grows along the slider, and a **Gods & heroes** switch that puts 16 myths at the real places they are set, each with "Real place" / "Legend" / "True" stamps. Its panel looks like a black-figure vase, with Michelangelo's David in the header. Links like `#empire:greece@-480:salamis` or `#empire:greece@-480:minotaur` open an event or a myth.
-
-| File | What it is |
+| Source | Used for |
 | --- | --- |
-| `client/src/history/rome.js` | **The words.** Eras, events, people, rulers, capitals. Every era and event has factual text in `note` (and `legacy` for eras); a new one left empty shows a dashed "Still to write" box |
-| `client/src/history/greece.js` | **Greece's words:** eras, events, `cities` (city-state pins and cards), `myths` (Gods & heroes pins, no year) |
-| `client/src/history/history.js` | The mode itself: slider, play, cards, visitor notes, drawing on the globe, and each empire's panel art (`ART`) |
-| `client/src/history/model.js` | The sums (which border is in force, share ranges, people today), tested in `test/history.test.js` |
-| `client/public/history/rome-borders.json`, `greece-borders.json` | Borders made by `node scripts/build-history.mjs` (one empire: `--only greece`) from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (Seshat Global History Databank, CC BY 4.0). Run it again only to add an empire or change the detail |
-| `client/src/history/roman-art.js`, `client/public/history/art/caesar-bust.webp` | Rome's panel look: green laurels and the Greek-key band (SVG), and Caesar's bust, cut out from the Met's public-domain photo of Andrea Ferrucci's *Julius Caesar* (about 1512–14) |
-| `client/src/history/greek-art.js`, `client/public/history/art/david-head-v2.webp` | Greece's vase look: the head of Michelangelo's *David* (cut out like Caesar), the black Greek-key band, and the black medallions of myth cards (SVG). The laurels are Rome's green ones |
-
-## Run it on your computer
-
-You need Node.js 20 or newer and a MySQL 8 database (MariaDB works too).
-
-```bash
-npm install
-cp .env.example .env          # then put your MySQL connection in DATABASE_URL
-npm run db:seed               # creates the tables and loads every country (about a minute)
-npm run dev                   # API on :3001, site on http://localhost:5173
-```
-
-Create the database first. Either run `db/schema.sql` in MySQL (it creates the database and all 11 tables), or just `CREATE DATABASE worldmap;` and let `npm run db:seed` create the tables. Both work, in either order.
-
-Other commands:
-
-| Command | What it does |
-| --- | --- |
-| `npm run build` | Builds the site into `dist/` |
-| `npm start` | Serves the API and the built site on one port (3001) |
-| `npm run db:migrate` | Creates or updates the tables only |
-| `npm run refresh` | Runs the daily refresh by hand (`-- --force` refreshes everything) |
-| `npm test` | Runs the tests. Set `TEST_DATABASE_URL` to an empty throwaway database to include the API tests |
-
-Links: `/#VNM` opens Vietnam, `/#VNM-THA` opens a comparison.
-
-No internet? `node test/mock-sources.js` starts a fake version of all four sources and prints the `*_URL` variables to point the app at it.
-
-## Deploy to Vercel
-
-1. Push this folder to a GitHub repository and import it in Vercel with the **Vite** preset. `vercel.json` builds the site into `dist/` (served from Vercel's CDN) and sends every `/api/...` request to `api/index.js`, which runs the Express app from `src/`.
-2. Create the database: in the Vercel Marketplace add **TiDB Cloud** (free Starter plan) to the project. When it asks, pick or create a cluster, create a database called `worldmap`, and choose the **General** framework. It adds `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD` and `TIDB_DATABASE` to the project, which the server reads directly (a `DATABASE_URL` works too).
-3. In the Vercel project settings, add `CRON_SECRET` (any long random string).
-4. Load the data once from your computer: copy those five `TIDB_...` values from Vercel (Settings, Environment Variables) into your `.env` in place of `DATABASE_URL`, then run `npm run db:seed`. Put your local `DATABASE_URL` back afterwards for local work.
-5. Deploy. The cron in `vercel.json` runs once a day at 20:00 UTC (3 AM in Vietnam), which the free Hobby plan allows.
-
-## API
-
-| Route | Returns | Cache |
-| --- | --- | --- |
-| `GET /api/countries` | Every country: code, name, capital, region, flag, latest value of each statistic | 1 hour |
-| `GET /api/countries/:iso3/history` | Every saved year of each statistic, for the trend charts | 1 hour |
-| `GET /api/countries/:iso3` | Full profile: facts, latest statistics, currencies with rates, neighbours, freshness of each part | 10 minutes |
-| `GET /api/countries/:iso3/news` | Live headlines (Google News, else GDELT), saved for 30 minutes | 30 minutes |
-| `GET /api/countries/:iso3/capital` | Capital city facts from Wikipedia and Wikidata, saved for a week | 1 day |
-| `GET /api/stats/:key/history` | One statistic for every country and year, for the time slider | 1 hour |
-| `GET /api/countries/:iso3/weather` | Current weather at the capital, local time offset | 15 minutes |
-| `GET /api/health` | Database status, last successful fetch per source | none |
-| `GET /api/cron/refresh` | Runs the refresh; needs `Authorization: Bearer $CRON_SECRET` | none |
-
-## Database
-
-Eleven tables, keyed on the 3-letter ISO code (`VNM`). See `db/migrations/` for the exact columns.
-
-| Table | Holds | Refreshed |
-| --- | --- | --- |
-| `countries` | Facts: names, capital and its coordinates, region, area, languages, flag, calling code | When older than 7 days |
-| `currencies`, `country_currencies` | Currencies and which countries use them | With the facts |
-| `country_borders` | Land neighbours | With the facts |
-| `indicators`, `indicator_values` | Six World Bank statistics, every year since 2000 kept | Daily (last 5 years); full history on seed |
-| `exchange_rates` | Rate per US dollar, one row per currency per day | Daily |
-| `weather_current` | Latest weather per country | On request, every 15 minutes at most |
-| `news_cache` | Latest headlines per country | On request, every 30 minutes at most |
-| `source_fetches` | Log of every call to an outside source | Every call |
+| [REST Countries](https://restcountries.com) | Country facts |
+| [World Bank](https://data.worldbank.org) | Statistics since 2000 |
+| [Open-Meteo](https://open-meteo.com) | Weather |
+| [ExchangeRate-API](https://www.exchangerate-api.com) | Exchange rates |
+| Google News RSS, [GDELT DOC API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) | Headlines |
+| [Wikipedia](https://www.wikipedia.org), [Wikidata](https://www.wikidata.org) | Capital cities |
 
 The bundled `data/countries-fallback.json` (from [mledoze/countries](https://github.com/mledoze/countries), ODbL) fills in country facts if REST Countries is down. Its capital coordinates (`cll`, used for city lights and flights) come from Natural Earth populated places (public domain). Flag images in `client/public/flags/` come from [flag-icons](https://github.com/lipis/flag-icons) (MIT); `scripts/build-flag-palette.cjs` measures their main colours into `client/src/data/flag-palette.json`, which colours each country's panel. Map shapes in `client/public/maps/countries-50m.json` and `countries-110m.json` (a lighter copy drawn while the globe moves) come from [world-atlas](https://github.com/topojson/world-atlas) (Natural Earth, public domain).
 
 The picked country can be shown in its plain colour, with its flag, or as **Nature** (the switch at the bottom left). Nature draws mountains, forests, deserts, fields, wetlands, rivers, lakes and the highest peak inside the country, from `client/public/nature/` (one small file per country plus `water.json`). `scripts/build-nature.mjs` makes those files from Natural Earth regions, peaks, rivers and lakes (public domain) and the Köppen-Geiger climate map 1986-2010 (Rubel et al. 2016, via [kgcpy](https://github.com/cwru-sdle/kgcpy)); run `node scripts/build-nature.mjs` again only if you change the map shapes.
+
+<!-- Badges and addresses. If the address changes, update it in [demo], [docs] and [badge-demo] here, and in the curl example under "API". -->
+[demo]: https://www.terradiscovery.dev
+[docs]: https://www.terradiscovery.dev/docs/
+[source]: https://github.com/MarmorisMinhNe/Living-World-Map
+[tests]: https://github.com/MarmorisMinhNe/Living-World-Map/actions/workflows/test.yml
+
+[badge-demo]: https://img.shields.io/badge/live_demo-terradiscovery.dev-2f6f4f?style=for-the-badge&logo=googlechrome&logoColor=white
+[badge-docs]: https://img.shields.io/badge/api_docs-Swagger_UI-85ea2d?style=for-the-badge&logo=swagger&logoColor=white
+[badge-source]: https://img.shields.io/badge/source-GitHub-181717?style=for-the-badge&logo=github&logoColor=white
+[badge-tests]: https://img.shields.io/github/actions/workflow/status/MarmorisMinhNe/Living-World-Map/test.yml?branch=main&label=tests&logo=vitest&logoColor=white
+[badge-a11y]: https://img.shields.io/badge/Lighthouse_accessibility-100-2f6f4f?logo=lighthouse&logoColor=white
+[badge-practices]: https://img.shields.io/badge/Lighthouse_best_practices-100-2f6f4f?logo=lighthouse&logoColor=white
+[badge-countries]: https://img.shields.io/badge/countries-250-c1633c
+[badge-commit]: https://img.shields.io/github/last-commit/MarmorisMinhNe/Living-World-Map?color=4a6fa5
+[badge-language]: https://img.shields.io/github/languages/top/MarmorisMinhNe/Living-World-Map?color=d9a52b
+[badge-vite]: https://img.shields.io/badge/Vite-6-1e1e2e?logo=vite
+[badge-d3]: https://img.shields.io/badge/D3-7-2a1c10?logo=d3
+[badge-node]: https://img.shields.io/badge/Node.js-20+-1a2b1a?logo=nodedotjs
+[badge-express]: https://img.shields.io/badge/Express-5-1c1c1c?logo=express&logoColor=white
+[badge-mysql]: https://img.shields.io/badge/MySQL-8-10283a?logo=mysql&logoColor=white
+[badge-tidb]: https://img.shields.io/badge/TiDB_Cloud-production-3a1015?logo=tidb
+[badge-vercel]: https://img.shields.io/badge/Vercel-hosting-000000?logo=vercel&logoColor=white
+[badge-cloudflare]: https://img.shields.io/badge/Cloudflare-DNS-3a2410?logo=cloudflare
