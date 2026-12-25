@@ -304,13 +304,25 @@ body .top{width:min(620px,calc(100% - 32px))}
 .histlegend li i.fl,.histlegend-in li i.fl{background:none;box-shadow:none;color:#ffd25c;font:700 15px/14px Inter,sans-serif}
 .histlegend li b,.histlegend-in li b{display:block;font-weight:600;font-size:12px;color:#fff}
 .histlegend-in{display:none;margin-top:12px}
-.histpick:not([hidden])+.histlegend{bottom:calc(170px + env(safe-area-inset-bottom,0px))}
+.histpick:not([hidden])+.histlegend{bottom:calc(max(170px,114px + var(--pick-h,0px)) + env(safe-area-inset-bottom,0px))}
 @media(max-width:760px){.histlegend{display:none}.histlegend-in{display:grid}}
 
 @media(max-width:1100px){
   .histpick{flex-wrap:wrap}
   .histpick span{flex:1 1 0}
   .histpick [data-act=open]{order:1;flex:1 0 100%}   /* on its own line, or a long country name leaves no room for the text */
+}
+/* tablets and narrow windows: the timeline gets a full row above the buttons, and the country bar and the legend
+   stack on top of it. --bar-h and --pick-h are their real heights, set in history.js */
+@media(min-width:761px) and (max-width:1100px){
+  #app{--card-w:clamp(330px,40vw,410px);--bar-top:calc(24px + var(--bar-h,120px) + env(safe-area-inset-bottom,0px))}
+  #histcard{width:var(--card-w)}
+  .histbar{right:calc(var(--card-w) + 30px);grid-template-columns:1fr auto;gap:8px 12px}
+  .histbar .hb-track{grid-column:1/-1;order:-1}
+  .histbar .hb-l{flex-wrap:wrap}
+  .histpick{left:calc(max(16px,env(safe-area-inset-left,0px)) + 56px);right:calc(var(--card-w) + 30px);transform:none;max-width:none;bottom:var(--bar-top)}
+  .histlegend{bottom:var(--bar-top)}
+  .histpick:not([hidden])+.histlegend{bottom:calc(var(--bar-top) + var(--pick-h,90px) + 8px)}
 }
 @media(max-width:1100px){.histbar .hb-eras button span{font-size:0}.histbar .hb-eras button span::first-letter{font-size:11px}}
 @media(max-width:760px){

@@ -108,6 +108,15 @@ export function createHistory(hooks) {
   const allItems = () => [...E.events, ...(E.cities || []), ...(E.myths || []), ...(E.flags || [])];
   const eraLabel = (e) => (e.id === 'epilogue' ? 'Epilogue' : `Era ${e.n} of ${eraCount()}`);
 
+  /* the real heights of the timeline and the country bar, so that on tablets the CSS can stack things above them */
+  const heights = new ResizeObserver(() => {
+    const root = bar.parentElement;
+    if (bar.offsetHeight) root.style.setProperty('--bar-h', `${bar.offsetHeight}px`);
+    if (pickEl.offsetHeight) root.style.setProperty('--pick-h', `${pickEl.offsetHeight}px`);
+  });
+  heights.observe(bar);
+  heights.observe(pickEl);
+
   /* ---------- the list under the History button ---------- */
   function renderList() {
     listEl.innerHTML = `<p class="hl-intro">Watch an empire rise and fall on the globe, press play to watch it unfold, and see what its land is today.</p>

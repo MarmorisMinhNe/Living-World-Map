@@ -1,5 +1,5 @@
 /*
- * How the picked country looks on the globe: its flag, or its nature (mountains, forests, deserts, fields,
+ * How the picked country looks on the globe: its flag, or its nature (mountains, forests, deserts, plains,
  * rivers and lakes). The globe calls drawFlag / drawNature with the country's outline already set as the
  * clip, so everything here may spill over the border freely.
  *
@@ -161,12 +161,6 @@ function tuft(g, x, base, h, color) {
   g.strokeStyle = color; g.lineWidth = 2;
   for (const a of [-0.5, -0.2, 0.1, 0.4]) { g.beginPath(); g.moveTo(x + a * 6, base); g.quadraticCurveTo(x + a * 8, base - h * 0.6, x + a * 16, base - h); g.stroke(); }
 }
-function field(g, c1, c2) {
-  g.save(); g.translate(32, 50); g.transform(1, 0, -0.45, 0.55, 0, 0);
-  for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? c1 : c2; g.fillRect(-22, -36 + i * 7, 44, 7); }
-  g.strokeStyle = 'rgba(70,80,30,0.35)'; g.lineWidth = 1.5; g.strokeRect(-22, -36, 44, 42);
-  g.restore();
-}
 function makeSprites() {
   const s = {};
   s.N = [sprite((g) => mountain(g, true, '#9a9288', '#6f685f'))];
@@ -191,7 +185,7 @@ function makeSprites() {
   })];
   s.K = [sprite((g) => { for (const [x, y, r] of [[22, 54, 6], [36, 55, 8], [46, 56, 4]]) { g.beginPath(); g.ellipse(x, y, r, r * 0.6, 0, 0, Math.PI * 2); g.fillStyle = '#9a8a6e'; g.fill(); g.strokeStyle = 'rgba(60,45,30,0.4)'; g.lineWidth = 1; g.stroke(); } })];
   s.O = [sprite((g) => { for (const [x, y, r] of [[24, 52, 7], [38, 53, 8]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = '#7d9757'; g.fill(); g.strokeStyle = 'rgba(40,50,20,0.35)'; g.lineWidth = 1.1; g.stroke(); } })];
-  s.G = [sprite((g) => field(g, '#d8c566', '#a8c45a')), sprite((g) => field(g, '#c9d06e', '#94b850'))];
+  s.G = []; // plains: only their ground colour
   s.W = [sprite((g) => tuft(g, 32, 56, 12, '#4f8f5a'))]; // reeds
   s.U = [sprite((g) => tuft(g, 32, 56, 8, '#7f8a62'))];
   s.I = [];
@@ -199,7 +193,7 @@ function makeSprites() {
   return s;
 }
 /* how often each land type gets a little picture, so busy ones don't crowd the map */
-const DENSITY = { N: 0.6, M: 0.5, R: 0.9, T: 0.75, X: 0.75, C: 0.85, V: 0.5, S: 0.45, D: 0.6, K: 0.45, O: 0.6, G: 0.55, W: 0.7, U: 0.35, I: 0 };
+const DENSITY = { N: 0.6, M: 0.5, R: 0.9, T: 0.75, X: 0.75, C: 0.85, V: 0.5, S: 0.45, D: 0.6, K: 0.45, O: 0.6, G: 0, W: 0.7, U: 0.35, I: 0 };
 
 /**
  * Paints the country's land (already clipped to its outline).
@@ -228,7 +222,7 @@ export function drawNature(ctx, nat, water, { proj, facing, r, path, alpha }) {
     ctx.fillStyle = '#4f9fd0'; ctx.fill();
     ctx.strokeStyle = 'rgba(220,240,255,0.55)'; ctx.lineWidth = 1; ctx.stroke();
     const zoomW = Math.min(1.6, Math.max(0.6, r / 900));
-    /* a green band of farmland and trees along big rivers (the Nile through the desert), then the rivers;
+    /* a soft green band along big rivers (the Nile through the desert), then the rivers;
        one stroke per river size keeps this cheap on countries with many rivers */
     const byRank = water.byRank || (water.byRank = groupByRank(water.rivers));
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
