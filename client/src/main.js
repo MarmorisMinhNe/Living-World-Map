@@ -720,6 +720,17 @@ async function applyArt() {
 }
 
 /* ---------- controls ---------- */
+/* the map buttons fold away into one button; the choice is remembered, and phones start folded */
+const ctrls = $('#ctrls'), ctrlsFold = $('#ctrlsFold');
+function setCtrlsFolded(on, save = true) {
+  ctrls.classList.toggle('folded', on);
+  ctrlsFold.setAttribute('aria-expanded', String(!on));
+  ctrlsFold.title = on ? 'Show the map buttons' : 'Hide the map buttons';
+  ctrlsFold.setAttribute('aria-label', ctrlsFold.title);
+  if (save) try { localStorage.setItem('wm:ctrls-folded', on ? '1' : '0'); } catch { /* fine */ }
+}
+ctrlsFold.onclick = () => setCtrlsFolded(!ctrls.classList.contains('folded'));
+{ let f = null; try { f = localStorage.getItem('wm:ctrls-folded'); } catch { /* fine */ } setCtrlsFolded(f == null ? innerWidth <= 760 : f === '1', false); }
 $('#zin').onclick = () => globe?.zoomBy(1.6);
 $('#zout').onclick = () => globe?.zoomBy(1 / 1.6);
 $('#zreset').onclick = () => { if (history?.active) history.close(); else if (cur || comparing) closePanel(); else globe?.reset(); };

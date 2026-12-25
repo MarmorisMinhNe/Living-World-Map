@@ -29,9 +29,7 @@ import { getSpeed, speedMenu } from '../lib/speed.js';
 
 export const EMPIRES = [
   { id: 'rome', name: 'Rome', years: '753 BC – 476 AD (East to 1453)', color: ROME.color, data: ROME },
-  { id: 'persia', name: 'Achaemenid Persia', years: '550–330 BC', color: '#d9a62e', soon: true },
   { id: 'greece', name: 'Ancient Greece and Alexander', years: '1600–30 BC (epilogue to 1830)', color: GREECE.color, data: GREECE },
-  { id: 'france', name: 'French Empire', years: '1534–1962', color: '#3a55c9', soon: true },
   { id: 'britain', name: 'British Empire', years: '1583–1997 (epilogue to today)', color: BRITAIN.color, data: BRITAIN },
   { id: 'japan', name: 'Japan', years: '540–1945 (epilogue to today)', color: JAPAN.color, data: JAPAN },
   { id: 'china', name: 'China', years: '1600 BC – today', color: CHINA.color, data: CHINA },
@@ -112,11 +110,11 @@ export function createHistory(hooks) {
   /* ---------- the list under the History button ---------- */
   function renderList() {
     listEl.innerHTML = `<p class="hl-intro">Watch an empire rise and fall on the globe, press play to watch it unfold, and see what its land is today.</p>
-      ${EMPIRES.map((x) => `<button data-emp="${x.id}"${x.soon ? ' disabled' : ''} style="--ec:${x.color}"><i></i><b>${esc(x.name)}</b><small>${esc(x.years)}${x.soon ? ' · coming later' : ''}</small></button>`).join('')}`;
+      ${EMPIRES.map((x) => `<button data-emp="${x.id}" style="--ec:${x.color}"><i></i><b>${esc(x.name)}</b><small>${esc(x.years)}</small></button>`).join('')}`;
   }
   listEl.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-emp]');
-    if (b && !b.disabled) { toggleList(false); open(b.dataset.emp); }
+    if (b) { toggleList(false); open(b.dataset.emp); }
   });
   function toggleList(show = listEl.hidden) {
     listEl.hidden = !show;
@@ -127,7 +125,7 @@ export function createHistory(hooks) {
 
   /* ---------- open and close ---------- */
   async function open(id, at = null, eventId = null) {
-    const x = EMPIRES.find((m) => m.id === id && !m.soon);
+    const x = EMPIRES.find((m) => m.id === id);
     if (!x) return;
     const wasOpen = !!E;
     E = x.data;

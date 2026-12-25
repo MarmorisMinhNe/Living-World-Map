@@ -25,3 +25,28 @@
 #res li.head{font:700 11.5px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:8px 10px 2px;cursor:default}
 #res li.head:hover{background:none}
 #res .fav{font-style:normal;color:var(--sun)}
+
+/* ---------- the map buttons: one container that folds down to a single button ---------- */
+.ctrls{gap:0;border:1px solid var(--line);border-radius:14px;background:rgba(6,30,46,.88);overflow:hidden}
+.ctrls-in{display:flex;flex-direction:column;overflow:hidden;max-height:240px;transition:max-height .25s ease,visibility .25s}
+.ctrls.folded .ctrls-in{max-height:0;visibility:hidden}
+.ctrls button{flex:none;border:0;border-radius:0;background:none}
+.ctrls button:hover{background:var(--chip);color:var(--sun)}
+.ctrls button:focus-visible{outline-offset:-3px;border-radius:14px}
+#ctrlsFold{display:grid;place-items:center;border-top:1px solid var(--line)}
+.ctrls.folded #ctrlsFold{border-top-color:transparent}
+#ctrlsFold svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ctrls.folded .i-close,.ctrls:not(.folded) .i-open{display:none}
+/* the Places and History lists lie above the buttons, and scroll before they reach the fold button */
+.top{z-index:6;max-height:calc(100% - 88px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));pointer-events:none}
+.top>*{pointer-events:auto;flex:none}
+.top>.placeslist,.top>.histlist{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-color:var(--line) transparent}
+.top>.placeslist{overflow:hidden}
+/* on phones they open downwards, so the fold button stays on top, clear of the History bar */
+@media(max-width:760px){
+#ctrlsFold{order:-1;border-top:0;border-bottom:1px solid var(--line)}
+.ctrls.folded #ctrlsFold{border-bottom-color:transparent}
+#ctrlsFold .i-close{transform:rotate(180deg)}
+.history-on .ctrls{top:calc(66px + env(safe-area-inset-top,0px))}
+}
+@media(prefers-reduced-motion:reduce){.ctrls-in{transition:none}}

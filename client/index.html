@@ -56,12 +56,15 @@
   <div id="tip" hidden></div>
   <div id="banner" class="banner" role="status" hidden></div>
 
-  <div class="ctrls">
+  <div class="ctrls" id="ctrls">
+    <div class="ctrls-in" id="ctrlsIn">
     <button id="zin" aria-label="Zoom in">+</button>
     <button id="zout" aria-label="Zoom out">&minus;</button>
     <button id="zdecor" aria-label="Show decorations: stars, city lights, aurora, flights and ice" aria-pressed="true" title="Decorations"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></button>
     <button id="znight" aria-label="Show day and night" aria-pressed="true" title="Day and night"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
     <button id="zreset" aria-label="Show the whole world"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+    </div>
+    <button id="ctrlsFold" aria-expanded="true" aria-controls="ctrlsIn" aria-label="Hide the map buttons" title="Hide the map buttons"><svg class="i-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><svg class="i-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   </div>
 
   <div id="hlmode" class="hlmode" role="group" aria-label="How the picked country looks" hidden>

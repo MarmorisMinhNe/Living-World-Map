@@ -40,6 +40,7 @@
 - Search for a country, a place or coordinates such as `21.03, 105.85` (press `/` to start typing).
 - Colour the map by population, wealth, life expectancy, inflation or city living, and replay any statistic from 2000 to today.
 - See real day and night, with city lights, aurora, clouds, planes and ships. The sparkle button turns the decorations off.
+- Zoom, decorations, day and night and whole-world buttons sit in one box at the left that folds away to a single button.
 
 **Open a country**
 
