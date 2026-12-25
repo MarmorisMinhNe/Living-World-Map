@@ -27,12 +27,13 @@ import { feature } from 'topojson-client';
 import { clamp, esc, flagHTML, flagSrc, num } from '../lib/util.js';
 import { getSpeed, speedMenu } from '../lib/speed.js';
 
+/* color: only the square in the list; the map and card colours are in each empire's own file */
 export const EMPIRES = [
-  { id: 'rome', name: 'Rome', years: '753 BC – 476 AD (East to 1453)', color: ROME.color, data: ROME },
-  { id: 'greece', name: 'Ancient Greece and Alexander', years: '1600–30 BC (epilogue to 1830)', color: GREECE.color, data: GREECE },
-  { id: 'britain', name: 'British Empire', years: '1583–1997 (epilogue to today)', color: BRITAIN.color, data: BRITAIN },
-  { id: 'japan', name: 'Japan', years: '540–1945 (epilogue to today)', color: JAPAN.color, data: JAPAN },
-  { id: 'china', name: 'China', years: '1600 BC – today', color: CHINA.color, data: CHINA },
+  { id: 'rome', name: 'Rome', years: '753 BC – 476 AD (East to 1453)', color: '#e03a3e', data: ROME },
+  { id: 'greece', name: 'Ancient Greece and Alexander', years: '1600–30 BC (epilogue to 1830)', color: '#3f8fe8', data: GREECE },
+  { id: 'britain', name: 'British Empire', years: '1583–1997 (epilogue to today)', color: '#f27fb2', data: BRITAIN },
+  { id: 'japan', name: 'Japan', years: '540–1945 (epilogue to today)', color: '#f7f7f5', data: JAPAN },
+  { id: 'china', name: 'China', years: '1600 BC – today', color: '#f5c93b', data: CHINA },
 ];
 
 const KINDS = {
