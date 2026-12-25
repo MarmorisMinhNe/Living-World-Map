@@ -3,6 +3,7 @@ import { coverRanges, eraAt, fmtPeople, fmtShare, fmtYear, makeScale, peopleRang
 import { ROME } from '../client/src/history/rome.js';
 import { GREECE } from '../client/src/history/greece.js';
 import { BRITAIN } from '../client/src/history/britain.js';
+import { JAPAN } from '../client/src/history/japan.js';
 import fs from 'node:fs';
 import { areaOf, coverShares, simplifyRing, toEqualArea } from '../scripts/history-geo.mjs';
 
@@ -163,6 +164,54 @@ describe('Britain data', () => {
     expect(share(1830, '276')).toBe(0); expect(share(1945, '276')).toBe(0);             // no Hanover, no occupation zone
     expect(share(1997, '344')).toBeGreaterThan(0.3); expect(share(1998, '344')).toBe(0); // Hong Kong
     expect(kindsIn(1880).has('British India')).toBe(true); expect(kindsIn(1960).has('British India')).toBe(false);
+  });
+});
+
+describe('Japan data', () => {
+  const okLL = (ll) => Math.abs(ll[0]) <= 90 && Math.abs(ll[1]) <= 180;
+  const borders = JSON.parse(fs.readFileSync(new URL('../client/public/history/japan-borders.json', import.meta.url), 'utf8'));
+  const kindsIn = (year) => new Set(snapshotAt(borders, year).shapes.map((i) => borders.shapes[i].name));
+  const share = (year, id) => snapshotAt(borders, year).cover[id] || 0;
+  it('puts every event inside its era, with a place, a fact and a story', () => {
+    expect(new Set(JAPAN.events.map((e) => e.id)).size).toBe(JAPAN.events.length);
+    for (const ev of JAPAN.events) {
+      expect(eraAt(JAPAN.eras, ev.year).id, `${ev.id} (${ev.year}) should fall in ${ev.era}`).toBe(ev.era);
+      expect(okLL(ev.ll), ev.id).toBe(true);
+      expect(ev.fact && ev.where, ev.id).toBeTruthy();
+      expect(ev.note.length, ev.id).toBeGreaterThan(80);
+      for (const r of ev.routes || []) expect(r.length >= 2 && r.every(okLL), ev.id).toBe(true);
+    }
+  });
+  it('has eras that join up and a slider that covers them all', () => {
+    JAPAN.eras.forEach((e, i) => {
+      if (i) expect(e.from).toBe(JAPAN.eras[i - 1].to + 1);
+      expect(eraAt(JAPAN.eras, e.year)).toBe(e);
+      expect(e.note.length, e.id).toBeGreaterThan(80); expect(e.legacy.length, e.id).toBeGreaterThan(80);
+      if (e.id !== 'epilogue') expect(e.gained && e.paid, e.id).toBeTruthy();
+    });
+    expect(JAPAN.scale.reduce((t, g) => t + g.share, 0)).toBeCloseTo(1);
+    JAPAN.scale.forEach((g, i) => { if (i) expect(g.from).toBe(JAPAN.scale[i - 1].to); });
+  });
+  it('knows one ruler, one seat of power and a border for every year', () => {
+    for (let y = JAPAN.from; y <= JAPAN.to; y++) {
+      expect(rulersAt(JAPAN.rulers, y).length, String(y)).toBe(1);
+      expect(rulersAt(JAPAN.capitals, y).length, String(y)).toBe(1);
+      expect(snapshotAt(borders, y), String(y)).toBeTruthy();
+    }
+  });
+  it('explains every colour on the map, and points the closed country at its card', () => {
+    for (const s of borders.shapes) { expect(JAPAN.shapeColors[s.name], s.name).toBeTruthy(); expect(JAPAN.legend.some((l) => l.name === s.name), s.name).toBe(true); }
+    expect(JAPAN.events.find((e) => e.id === JAPAN.doors.event).year).toBe(JAPAN.doors.from);
+    expect(JAPAN.doors.list.every((d) => okLL(d.ll) && okLL(d.out))).toBe(true);
+  });
+  it('fixes the known mistakes in the border data', () => {
+    expect(share(1940, '410')).toBeGreaterThan(0.9); expect(share(1909, '410')).toBe(0);   // Korea is its own colony from 1910
+    expect(kindsIn(1595).has('Occupied in war')).toBe(true); expect(kindsIn(1600).has('Occupied in war')).toBe(false);
+    expect(share(1921, '156')).toBeLessThan(0.005);                                         // no Fujian
+    expect(share(1942, '360')).toBeGreaterThan(0.8); expect(share(1942, '104')).toBeGreaterThan(0.5);   // Indonesia and Burma
+    expect(kindsIn(1943).has('Japanese troops, French rule')).toBe(true); expect(share(1943, '704')).toBeLessThan(0.05);
+    expect(share(1945, '704')).toBeGreaterThan(0.9);                                        // Vietnam after March 1945
+    expect(share(1700, '392')).toBeLessThan(share(1880, '392')); expect(share(2000, '392')).toBeGreaterThan(0.95);
   });
 });
 

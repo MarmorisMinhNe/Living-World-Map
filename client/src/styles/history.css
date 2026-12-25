@@ -247,6 +247,52 @@ body .top{width:min(620px,calc(100% - 32px))}
 #histcard .hc-flag b{display:block;font:800 32px/1.1 Cinzel,serif;color:#ffe9b8}
 #histcard .hc-flag span{font-size:13px;color:#b9c3da}
 
+/* ---------- Japan's panel: a paper scroll. The Great Wave across the top, a red name seal, ink-blue lettering.
+   It is the only light panel, so it sets its own colour for every kind of text and button ---------- */
+#histcard[data-theme=japan]{--ink:#26324a;--mute:#5c6475;--line:#cdbb92;--chip:#ebdfc4;--navy:#1b2f55;--seal:#c8321f;--pic:196px;color:var(--ink);border:2px solid var(--navy);scrollbar-color:var(--navy) transparent;
+  background:#f5ecd9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M4 12l18 5M34 40l20-6M12 48l9-9M44 10l6 9' stroke='%23b99a62' stroke-opacity='.16'/%3E%3C/svg%3E")}
+#histcard[data-theme=japan] .hc-h{top:calc(-1 * var(--pic));background:#f5ecd9;padding:calc(var(--pic) + 14px) 84px 14px 20px;border-bottom:3px double var(--navy)}
+#histcard .jwave{position:absolute;left:0;right:0;top:0;height:var(--pic);overflow:hidden;border-bottom:3px solid var(--navy);pointer-events:none}
+#histcard .jwave img{display:block;width:100%;height:100%;object-fit:cover}
+#histcard .jseal{position:absolute;right:20px;top:calc(var(--pic) + 22px);width:44px;box-sizing:border-box;padding:4px 0 5px;border-radius:6px;background:var(--seal);color:#fff3e0;font:700 18px/1.1 "Shippori Mincho","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;text-align:center;transform:rotate(-3deg);transition:right .2s;pointer-events:none}
+#histcard[data-theme=japan] .x{z-index:3;top:12px;right:12px;width:28px;height:28px;padding:0;border-radius:8px;background:var(--navy);color:#fff3e0;border:1px solid #fff3e0}
+#histcard[data-theme=japan].scrolled .x{top:calc(var(--pic) + 12px)}
+#histcard[data-theme=japan].scrolled .jseal{right:50px}
+#histcard[data-theme=japan].scrolled .hc-h{padding-right:112px}
+#histcard[data-theme=japan] .kicker{color:#a52a1a;font-family:"Shippori Mincho",serif;letter-spacing:.08em}
+#histcard[data-theme=japan] .kicker .edot{border-radius:50%}
+#histcard[data-theme=japan] h2,#histcard[data-theme=japan] .sec h3,#histcard[data-theme=japan] .ledger b{font-family:"Shippori Mincho",serif;font-stretch:normal}
+#histcard[data-theme=japan] h2{font-weight:800;font-size:25px;line-height:1.18;color:var(--navy)}
+#histcard[data-theme=japan] .sec{border-color:transparent;background:linear-gradient(90deg,transparent,rgba(27,47,85,.4),transparent) no-repeat top/100% 1px}
+#histcard[data-theme=japan] .sec h3{font-weight:700;font-size:17px;color:var(--navy)}
+#histcard[data-theme=japan] .sec h3::before{background:var(--seal);width:10px;height:10px;border-radius:50%}
+#histcard[data-theme=japan] .hc-year{text-align:center;font-family:"Shippori Mincho",serif;font-stretch:normal;font-weight:800;font-size:46px;color:var(--navy);margin:2px 0 14px}
+#histcard[data-theme=japan] .stat{background:rgba(27,47,85,.05);border:1px solid rgba(27,47,85,.28);border-top:3px solid var(--seal)}
+#histcard[data-theme=japan] .stat:last-child:nth-child(odd){grid-column:1/-1}
+#histcard[data-theme=japan] .stat .k{color:var(--mute)}
+#histcard[data-theme=japan] .stat .v,#histcard[data-theme=japan] p,#histcard[data-theme=japan] .hc-evs b,#histcard[data-theme=japan] .tn-sum b{color:var(--ink)}
+#histcard[data-theme=japan] .fact{background:rgba(200,50,31,.07);border-left-color:var(--seal)}
+#histcard[data-theme=japan] .tn-chips button,#histcard[data-theme=japan] .act{background:#fbf5e6;border-color:#bfae86;color:var(--ink)}
+#histcard[data-theme=japan] .tn-chips button:hover:not(:disabled),#histcard[data-theme=japan] .act:hover{border-color:var(--seal)}
+#histcard[data-theme=japan] .tn-chips em,#histcard[data-theme=japan] .src a{color:#a52a1a}
+#histcard[data-theme=japan] .hc-evs button:hover{background:rgba(27,47,85,.08)}
+#histcard[data-theme=japan] .stamp.disputed{--sc:#9a5a00}
+#histcard[data-theme=japan] .stamp.legend{--sc:#7d6215}
+#histcard[data-theme=japan] .stamp.true{--sc:#1f7040}
+#histcard[data-theme=japan] .stamp.myth{--sc:#b02a1a}
+#histcard[data-theme=japan] .ledger div{background:rgba(31,112,64,.07);border-color:rgba(31,112,64,.4)}
+#histcard[data-theme=japan] .ledger b{color:#1f7040}
+#histcard[data-theme=japan] .ledger div+div{background:rgba(200,50,31,.06);border-color:rgba(200,50,31,.4)}
+#histcard[data-theme=japan] .ledger div+div b{color:#a52a1a}
+#histcard[data-theme=japan] .hc-mine textarea{background:#fffaf0;color:var(--ink);border:1.5px solid #bfae86}
+#histcard[data-theme=japan] .hc-mine textarea::placeholder{color:#6f6a5c}
+#histcard[data-theme=japan] .hn-foot .mini{background:#fbf5e6;color:var(--navy);border:1px solid #bfae86}
+#histcard[data-theme=japan] .histlegend-in li{color:var(--mute)}
+#histcard[data-theme=japan] .histlegend-in li b{color:var(--ink)}
+#histcard[data-theme=japan] .histlegend-in li i{box-shadow:0 0 0 1px rgba(27,47,85,.45)}
+#histcard[data-theme=japan] .histlegend-in li i.fl{box-shadow:none;color:var(--seal)}
+@media(max-width:760px){#histcard[data-theme=japan]{--pic:92px}}
+
 /* what the colours mean: on the map above the bar, or inside the card on phones */
 .histlegend{position:absolute;z-index:6;left:calc(max(16px,env(safe-area-inset-left,0px)) + 56px);bottom:calc(108px + env(safe-area-inset-bottom,0px));width:300px;background:rgba(6,24,36,.88);border:1px solid var(--line);border-radius:14px;padding:8px 12px;box-shadow:0 8px 26px rgba(0,0,0,.35)}
 .histlegend[hidden]{display:none}

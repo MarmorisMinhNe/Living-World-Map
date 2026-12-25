@@ -3,16 +3,19 @@
  * cards you can read in order, and "Then and now": how much of today's countries the empire covered,
  * as honest ranges, with today's live population.
  *
- * Words and events: ./rome.js, ./greece.js and ./britain.js (hand-written). Borders: /history/<empire>-borders.json
+ * Words and events: ./rome.js, ./greece.js, ./britain.js and ./japan.js (hand-written). Borders: /history/<empire>-borders.json
  * (scripts/build-history.mjs). Greece adds city-state pins (`cities`) and a "Gods & heroes" myth layer (`myths`).
  * Britain adds a colour legend (`legend`) and "Independence flags" (`flags`) that go up as countries leave.
+ * Japan adds "the closed country" (`doors`): the globe goes dark except for Japan and its four trading gates.
  */
 import { ROME } from './rome.js';
 import { GREECE } from './greece.js';
 import { BRITAIN } from './britain.js';
+import { JAPAN } from './japan.js';
 import { BUST_CREDIT, caesarBust, laurelBranch, meander } from './roman-art.js';
 import { DAVID_CREDIT, davidHead, mythEmblem } from './greek-art.js';
 import { STAMP_CREDIT, pennyBlack, perforation } from './british-art.js';
+import { WAVE_CREDIT, greatWave, seal } from './japanese-art.js';
 import { coverRanges, eraAt, fmtPeople, fmtShare, fmtSpan as spanBCAD, fmtYear as yearBCAD, makeScale, peopleRange, rough, rulersAt, snapshotAt } from './model.js';
 import * as d3 from 'd3';
 import { clamp, esc, flagHTML, flagSrc, num } from '../lib/util.js';
@@ -23,6 +26,7 @@ export const EMPIRES = [
   { id: 'greece', name: 'Ancient Greece and Alexander', years: '1600–30 BC (epilogue to 1830)', color: GREECE.color, data: GREECE },
   { id: 'france', name: 'French Empire', years: '1534–1962', color: '#3a55c9', soon: true },
   { id: 'britain', name: 'British Empire', years: '1583–1997 (epilogue to today)', color: BRITAIN.color, data: BRITAIN },
+  { id: 'japan', name: 'Japan', years: '540–1945 (epilogue to today)', color: JAPAN.color, data: JAPAN },
 ];
 
 const KINDS = {
@@ -49,6 +53,7 @@ const ART = {
   rome: { header: () => `${caesarBust()}${meander()}`, branch: laurelBranch, credit: BUST_CREDIT },
   greece: { header: (item) => `${item?.kind === 'myth' ? mythEmblem(item.id) : davidHead()}${meander()}`, branch: laurelBranch, credit: DAVID_CREDIT },
   britain: { header: () => `${pennyBlack()}${perforation()}`, credit: STAMP_CREDIT },
+  japan: { header: () => `${greatWave()}${seal()}`, credit: WAVE_CREDIT },
 };
 /* the lines of an event's routes: `routes` (several) or `route` (one), as [[lat, lon], ...] */
 const routesOf = (ev) => ev?.routes || (ev?.route ? [ev.route] : []);
@@ -79,6 +84,9 @@ export function createHistory(hooks) {
   try { mythsOn = localStorage.getItem('wm:hmyths') === '1'; } catch { /* storage blocked */ }
   let flagsOn = true;                                 // Britain: the "Independence flags"
   try { flagsOn = localStorage.getItem('wm:hflags') !== '0'; } catch { /* storage blocked */ }
+  let doorsOn = true;                                 // Japan: "the closed country"
+  try { doorsOn = localStorage.getItem('wm:hdoors') !== '0'; } catch { /* storage blocked */ }
+  let dark = 0, darkAt = 0;                           // how dark the world is now (0 to 1), and when it was last worked out
   /* years as text: "117 AD", or just "1920" for an empire whose years are all AD (plainYears) */
   const fmtYear = (y) => (E?.plainYears ? String(y) : yearBCAD(y));
   const fmtSpan = (a, b) => (E?.plainYears ? `${a}–${b}` : spanBCAD(a, b));
@@ -186,6 +194,7 @@ export function createHistory(hooks) {
         <button class="mini icon" data-act="play" aria-label="Play through time"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
         ${E.myths ? `<button class="mini hb-myths" data-act="myths" aria-pressed="${mythsOn}" title="Show the places of the Greek myths"><i></i>Gods &amp; heroes</button>` : ''}
         ${E.flags ? `<button class="mini hb-myths" data-act="flags" aria-pressed="${flagsOn}" title="Show each country's flag from the year it left the empire"><i></i>Independence flags</button>` : ''}
+        ${E.doors ? `<button class="mini hb-myths" data-act="doors" aria-pressed="${doorsOn}" title="Darken the world while Japan was closed, ${E.doors.from}–${E.doors.to}"><i></i>Closed country</button>` : ''}
       </div>
       <div class="hb-track">
         <div class="hb-eras">${E.eras.map((e, i) => `<button data-era="${e.id}" style="left:${pct(e.from)}%;width:${(pct(Math.min(e.to + 1, E.to)) - pct(e.from)).toFixed(3)}%" class="${i % 2 ? 'odd' : ''}${e.id === 'epilogue' ? ' epi' : ''}" title="${esc(e.title)} (${esc(fmtSpan(e.from, e.to))})"><span>${e.id === 'epilogue' ? 'Epilogue' : `${e.n}. ${esc(e.title)}`}</span></button>`).join('')}</div>
@@ -238,6 +247,7 @@ export function createHistory(hooks) {
     const mb = bar.querySelector('[data-act=myths]');
     if (mb) mb.setAttribute('aria-pressed', String(mythsOn));
     bar.querySelector('[data-act=flags]')?.setAttribute('aria-pressed', String(flagsOn));
+    bar.querySelector('[data-act=doors]')?.setAttribute('aria-pressed', String(doorsOn));
     for (const b of bar.querySelectorAll('[data-era]')) b.classList.toggle('on', b.dataset.era === era.id);
     for (const t of bar.querySelectorAll('[data-ev]')) t.classList.toggle('on', t.dataset.ev === active?.id);
     /* the button holds both icons and only a class changes, so the element under the pointer never changes
@@ -254,6 +264,7 @@ export function createHistory(hooks) {
     else if (act === 'play') togglePlay();
     else if (act === 'myths') setMyths(!mythsOn);
     else if (act === 'flags') setFlags(!flagsOn);
+    else if (act === 'doors') setDoors(!doorsOn);
     else if (act === 'close') close();
   });
   function setMyths(on) {
@@ -273,12 +284,23 @@ export function createHistory(hooks) {
     globe.redraw();
   }
 
+  function setDoors(on) {
+    doorsOn = on;
+    try { localStorage.setItem('wm:hdoors', on ? '1' : '0'); } catch { /* storage blocked */ }
+    renderBarYear();
+    renderLegend();
+    globe.redraw();
+  }
+  /** Is the country closed this year (and the switch on)? */
+  const closedNow = () => !!E?.doors && doorsOn && year >= E.doors.from && year < E.doors.to;
+
   /* ---------- what the colours mean ---------- */
   /** Rows for the kinds of land on the map this year, plus the flags once the first one is up. */
   function legendRows() {
     const here = new Set(shown ? shown.shapes.map((i) => borders.shapes[i].name) : []);
     const rows = E.legend.filter((l) => here.has(l.name)).map((l) => `<li><i style="background:${E.shapeColors[l.name]}"></i><span><b>${esc(l.name)}</b>${esc(l.text)}</span></li>`);
     const up = flagsOn && E.flags ? E.flags.filter((f) => f.year <= year).length : 0;
+    if (closedNow()) rows.push(`<li><i class="fl">⛩</i><span><b>Four open doors</b>The rest of the world is dark while Japan is closed, ${E.doors.from}–${E.doors.to}</span></li>`);
     if (up) rows.push(`<li><i class="fl">⚑</i><span><b>Flags: ${up} independent ${up === 1 ? 'country' : 'countries'}</b>Gold edge: left in the last 5 years</span></li>`);
     return rows.join('');
   }
@@ -553,6 +575,9 @@ export function createHistory(hooks) {
     else if (b.dataset.iso) { const rec = hooks.recOfKey(b.dataset.iso); if (rec && !rec.stub) { close({ reset: false }); hooks.openCountry(rec); } }
   });
 
+  /* Japan's tall header picture scrolls away and only its title stays: the close button moves down with it */
+  card.addEventListener('scroll', () => card.classList.toggle('scrolled', card.scrollTop > 60), { passive: true });
+
   let noteTimer = null;
   function saveNote(ta) {
     clearTimeout(noteTimer);
@@ -576,6 +601,8 @@ export function createHistory(hooks) {
     renderPick();
     globe.redraw();
   }
+  /* countries with foreign troops inside but another government in charge (Indochina, 1941-44) */
+  const hostedNow = (key) => !!E?.hosted && year >= E.hosted.from && year <= E.hosted.to && E.hosted.iso.includes(key);
   function renderPick() {
     if (!picked || !E) { pickEl.hidden = true; return; }
     const rec = picked.rec;
@@ -583,7 +610,7 @@ export function createHistory(hooks) {
     const share = shown?.cover?.[key] || 0;
     const r = coverRanges({ [key]: share }, era.margin, era.fixed || {})[0];
     const name = rec?.name || picked.properties.name;
-    const text = r && r.high >= 0.03 && share > 0
+    const text = hostedNow(key) ? `In <b>${esc(fmtYear(year))}</b>, today's <b>${esc(name)}</b> ${esc(E.hosted.text)}.` : r && r.high >= 0.03 && share > 0
       ? `In <b>${esc(fmtYear(year))}</b>, ${r.low >= 0.95 ? 'all' : `about <b>${esc(fmtShare(r.low, r.high))}</b>`} of today's <b>${esc(name)}</b> was ${esc(E.labels?.inside || (E.name === 'Rome' ? 'Roman' : `part of ${E.name}`))}.`
       : `In <b>${esc(fmtYear(year))}</b>, today's <b>${esc(name)}</b> was ${esc(E.labels?.outside || `outside ${E.name === 'Rome' ? 'Roman rule' : E.name}`)}.`;
     pickEl.innerHTML = `${rec && !rec.stub ? flagHTML(rec) : ''}<span>${text}</span>${rec && !rec.stub ? `<button data-act="open">Open ${esc(name)} today</button>` : ''}<button class="x" data-act="x" aria-label="Close">×</button>`;
@@ -601,7 +628,7 @@ export function createHistory(hooks) {
     const share = shown?.cover?.[key] || 0;
     const r = share ? coverRanges({ [key]: share }, era.margin, era.fixed || {})[0] : null;
     const name = f.rec?.name || f.properties.name;
-    hooks.tip(`<div class="row">${f.rec && !f.rec.stub ? flagHTML(f.rec) : ''}<div><b>${esc(name)}</b></div></div><div class="s">${r && r.high >= 0.03 ? `In ${esc(fmtYear(year))}: ${esc(fmtShare(r.low, r.high))} ${esc(E.labels?.inside || (E.name === 'Rome' ? 'Roman' : E.name))}` : `${E.labels?.outside ? `In ${esc(fmtYear(year))}: ${esc(E.labels.outside)}` : `Outside the empire in ${esc(fmtYear(year))}`}`}</div><div class="go">Click for then and now</div>`, xy);
+    hooks.tip(`<div class="row">${f.rec && !f.rec.stub ? flagHTML(f.rec) : ''}<div><b>${esc(name)}</b></div></div><div class="s">${hostedNow(key) ? `In ${esc(fmtYear(year))}: ${esc(E.hosted.text)}` : r && r.high >= 0.03 ? `In ${esc(fmtYear(year))}: ${esc(fmtShare(r.low, r.high))} ${esc(E.labels?.inside || (E.name === 'Rome' ? 'Roman' : E.name))}` : `${E.labels?.outside ? `In ${esc(fmtYear(year))}: ${esc(E.labels.outside)}` : `Outside the empire in ${esc(fmtYear(year))}`}`}</div><div class="go">Click for then and now</div>`, xy);
   }
 
   /* ---------- drawing on the globe ---------- */
@@ -628,6 +655,7 @@ export function createHistory(hooks) {
     under(env) {
       if (!E || !borders) return;
       const k = reduce ? 1 : clamp((performance.now() - fadeAt) / FADE, 0, 1);
+      dimWorld(env);
       if (k < 1 && fadeFrom) drawSnap(env, fadeFrom, 1 - k);
       drawSnap(env, shown, k);
       const { ctx, path } = env;
@@ -657,6 +685,7 @@ export function createHistory(hooks) {
       hits = [];
       drawFlags(env);
       drawPins(env);
+      drawDoors(env);
       /* the part of the screen not under the card and the bar */
       const view = W > 760 ? { x0: 0, y0: 0, x1: W - 440, y1: H - 100 } : { x0: 0, y0: 90, x1: W, y1: H - Math.min(H * 0.46, 520) - 160 };
       /* event markers of this era (the open one is bigger, with its name) */
@@ -665,6 +694,7 @@ export function createHistory(hooks) {
       /* the open and hovered events go first, so their names win any overlap */
       const order = E.events.filter((ev) => ev.era === era.id).sort((a, b) => (b === active) - (a === active) || (b === hoverItem?.ev) - (a === hoverItem?.ev));
       for (const ev of order) {
+        if (closedNow() && ev.id === E.doors.event) continue;   // the four gates stand for it
         const k = kindOf(ev);
         const ll = [ev.ll[1], ev.ll[0]];
         const on = ev === active, hov = ev === hoverItem?.ev;
@@ -734,6 +764,7 @@ export function createHistory(hooks) {
       if ((h?.ev || null) !== (hoverItem?.ev || null)) { hoverItem = h; globe.redraw(); }
       if (h) {
         const k = kindOf(h.ev), it = h.ev;
+        if (h.door) { hooks.tip(`<div class="row"><span class="pdot" style="background:#c8321f">⛩</span><div><b>${esc(h.door.name)}</b></div></div><div class="s">Open to ${esc(h.door.who)}</div><div class="go">Click for the four doors</div>`, xy); return; }
         if (it.kind === 'flag') { hooks.tip(`<div class="row"><img class="fl img" src="${flagSrc(it.iso2)}" alt=""><div><b>${esc(it.name)}</b></div></div><div class="s">British rule ended in ${it.year}</div><div class="go">Click for how it happened</div>`, xy); return; }
         const sub = it.kind === 'city' ? `${it.sanctuary ? 'Sanctuary' : 'City-state'} · today ${it.today}` : it.kind === 'myth' ? `Myth · ${it.where}` : `${yearText(it)} · ${it.where}`;
         hooks.tip(`<div class="row"><span class="pdot${it.kind === 'city' ? ' city' : ''}" style="background:${k.color}">${esc(it.sym || k.glyph)}</span><div><b>${esc(it.title || it.name)}</b></div></div><div class="s">${esc(sub)}</div><div class="go">Click for the story</div>`, xy);
@@ -743,6 +774,7 @@ export function createHistory(hooks) {
     busy() {
       if (!E) return false;
       if (!reduce && performance.now() - fadeAt < FADE + 30) return true;
+      if (dark !== +closedNow()) return true;
       if (routesOf(active).length && !reduce) return true;
       return !reduce && E.events.some((ev) => ev.aside && ev.era === era.id);
     },
@@ -831,6 +863,55 @@ export function createHistory(hooks) {
       ctx.lineWidth = big ? 2 : 1; ctx.strokeStyle = big ? '#ffd25c' : 'rgba(255,255,255,0.8)'; ctx.strokeRect(x, top, w, h);
       hits.push({ ev: f, x: x + w / 2, y: top + h / 2, r: w * 0.55 });
     }
+  }
+  /* Japan: while the country is closed the whole globe darkens (Japan itself is drawn on top of the dark) */
+  function dimWorld(env) {
+    const now = performance.now(), want = +closedNow();
+    const step = reduce ? 1 : Math.min(now - darkAt, 50) / 700;
+    darkAt = now;
+    dark = dark < want ? Math.min(want, dark + step) : Math.max(want, dark - step);
+    if (!dark) return;
+    const { ctx, cx, cy, r } = env;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(3,7,16,${(0.74 * dark).toFixed(3)})`; ctx.fill();
+  }
+  /* the four places where outsiders could still trade: a glowing gate, its name, and a line towards who came */
+  function drawDoors(env) {
+    if (!E.doors || !dark) return;
+    const { ctx, projection, facing, path, W } = env;
+    const doorEvent = E.events.find((x) => x.id === E.doors.event);
+    ctx.save();
+    ctx.globalAlpha = dark;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const names = env.scale >= 3;
+    for (const d of E.doors.list) {
+      const p = [d.ll[1], d.ll[0]];
+      if (!facing(p)) continue;
+      const [x, y] = projection(p);
+      ctx.beginPath(); path({ type: 'LineString', coordinates: [p, [d.out[1], d.out[0]]] });
+      ctx.setLineDash([3, 7]); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffd98a'; ctx.stroke(); ctx.setLineDash([]);
+      const glow = ctx.createRadialGradient(x, y, 2, x, y, 46);
+      glow.addColorStop(0, 'rgba(255,214,130,0.85)'); glow.addColorStop(0.35, 'rgba(255,170,70,0.35)'); glow.addColorStop(1, 'rgba(255,150,50,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, 46, 0, Math.PI * 2); ctx.fill();
+      for (const [w, col] of [[6, '#3b0a06'], [3, '#ee4b33']]) {   // a dark edge, then the red gate
+        ctx.lineWidth = w; ctx.strokeStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x - 7, y + 10); ctx.lineTo(x - 6, y - 7);
+        ctx.moveTo(x + 7, y + 10); ctx.lineTo(x + 6, y - 7);
+        ctx.moveTo(x - 12, y - 9); ctx.quadraticCurveTo(x, y - 6, x + 12, y - 9);
+        ctx.moveTo(x - 8, y - 2); ctx.lineTo(x + 8, y - 2);
+        ctx.stroke();
+      }
+      if (names) {
+        const left = d.side === 'left', tx = left ? x - 20 : x + 20, ty = y + d.dy;
+        ctx.textAlign = left ? 'right' : 'left';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3,8,18,0.95)';
+        ctx.font = '700 15px "Shippori Mincho", serif'; ctx.strokeText(d.name, tx, ty); ctx.fillStyle = '#ffe2a8'; ctx.fillText(d.name, tx, ty);
+        if (W > 760) { ctx.font = '500 12px Inter, sans-serif'; ctx.strokeText(d.who, tx, ty + 15); ctx.fillStyle = '#e6edf5'; ctx.fillText(d.who, tx, ty + 15); }
+      }
+      if (doorEvent) hits.push({ ev: doorEvent, door: d, x, y, r: 15 });
+    }
+    ctx.restore();
   }
   function label(ctx, text, x, y, size) {
     ctx.font = `700 ${size}px Inter, sans-serif`; ctx.textAlign = 'left'; ctx.lineJoin = 'round';

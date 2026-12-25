@@ -12,7 +12,7 @@
  * Run once: node scripts/build-history.mjs            (downloads Cliopatria into .cache/history the first time)
  *       or: node scripts/build-history.mjs <path to cliopatria.geojson>
  *  one only: node scripts/build-history.mjs --only greece
- * The words, eras and events are not made here: they are hand-written in client/src/history/rome.js, greece.js and britain.js.
+ * The words, eras and events are not made here: they are hand-written in client/src/history/rome.js, greece.js, britain.js and japan.js.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -95,23 +95,83 @@ const EMPIRES = {
       return { name: 'Colonies and protectorates' };
     },
   },
+  /* Japan: the home islands hardly change and the map is zoomed right in, so they are drawn with Terra's own sharp
+     coastline (`extra`) and Cliopatria only sets the years and the northern frontier. Cliopatria's own shapes are used
+     for the empire outside Japan (`part`): the Kurils, Sakhalin, the Pacific islands and the wartime conquests. */
+  japan: {
+    rows: Object.fromEntries(['Warring States Japan', 'Tokugawa Shogunate', 'Empire of Japan'].map((n) => [n, { label: n }])),
+    from: 540, to: 2024,
+    detail: (row) => (row.Area > 1e6 ? 0.06 : 0.02),
+    part: (p, [lon, lat]) => {
+      const edge = { name: 'Lands on the edge' }, colony = { name: 'Colonies' }, war = { name: 'Occupied in war' };
+      if (p.Name === 'Warring States Japan') return p.FromYear === 1595 && lon < 129 && lat > 35 ? { ...war, from: 1592, to: 1598 } : null;   // Hideyoshi in Korea
+      if (lat > 43.3 && lat < 51.2 && lon > 145 && lon < 157) return edge;                                        // the Kurils
+      if (lat > 45.8 && lat < 54 && lon > 141 && lon < 145) {                                                     // Sakhalin
+        if (p.FromYear < 1905) return null;   // shared with Russia, then given up in 1875
+        /* the data joins the occupied north to the southern half in 1920-25; only the south was a colony */
+        if (p.FromYear >= 1920 && p.ToYear <= 1925) return null;
+        return p.FromYear === 1917 ? { ...colony, to: 1925 } : colony;
+      }
+      if (lon < 143 && lon > 119.3 && lat > 21.5 && lat < 45.6 && !(lon < 123.5 && lat > 25.5) && !(lon < 131 && lat > 42.8)) return null;   // Japan, Taiwan and Korea: `extra`
+      if (lon > 121 && lon < 123.5 && lat > 38.4 && lat < 40) return p.FromYear < 1905 ? null : colony;           // Liaodong was handed back within months in 1895
+      if (lat > 0 && lat < 21 && lon > 131 && p.FromYear < 1942) return colony;                                   // the Pacific islands, a mandate from 1919
+      if (lat > 0 && lat < 21 && lon > 131 && lon < 172) return colony;
+      if (p.FromYear < 1932) return null;                                                                         // small concessions, and Fujian in 1920-23 (a mistake)
+      if (lon > 104 && lon < 108.6 && lat > 8 && lat < 23.5) return null;                                         // Indochina: `extra`
+      /* Burma, Indonesia and New Guinea fell in the first half of 1942; the data has them from 1943 */
+      if (p.FromYear === 1942) return null;
+      return p.FromYear === 1943 ? { ...war, from: 1942 } : war;
+    },
+    /* from 1932 Korea is joined on to Manchuria in the data, so it is cut out there and drawn on its own */
+    carve: (p) => (p.Name === 'Empire of Japan' && p.FromYear >= 1932 ? [{ country: '410' }, { country: '408' }] : null),
+    extra: (countryPolys) => {
+      const jp = countryPolys('392'), at = (poly) => geoCentroid({ type: 'Polygon', coordinates: faceOut(poly) });
+      const box = (w, s, e, n) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]];
+      const cut = (polys, b) => polygonClipping.intersection(polys, b);
+      const okinawa = jp.filter((p) => { const [lon, lat] = at(p); return lat < 29 && lon < 131; });
+      const north = jp.filter((p) => at(p)[1] > 42.1);
+      const main = jp.filter((p) => !okinawa.includes(p) && !north.includes(p));
+      const matsumae = cut(north, box(139, 41, 140.6, 41.95));
+      const ezo = polygonClipping.difference(north, box(139, 41, 140.6, 41.95));
+      const J = 'Japan', L = 'Lands on the edge';
+      return [
+        /* the court's rule crept north: about 37.95 degrees at first, 38.75 from 814, all of Honshu once Yoritomo beat the Northern Fujiwara in 1189 */
+        [J, 540, 813, cut(main, box(128, 28, 143, 37.95))],
+        [J, 814, 1189, cut(main, box(128, 28, 143, 38.75))],
+        [J, 1190, 1458, main],
+        [J, 1459, 1868, [...main, ...matsumae]],
+        [J, 1869, 1945, main],
+        [J, 1946, 1953, [...main, ...north]],
+        [J, 1954, 1971, [...main, ...north, ...okinawa.filter((p) => at(p)[1] > 27.7)]],
+        [J, 1972, 2024, jp],
+        [L, 1609, 1945, okinawa],
+        [L, 1799, 1821, cut(ezo, box(142.6, 41, 146, 46))],
+        [L, 1856, 1868, ezo],
+        [L, 1869, 1945, north],
+        ['Colonies', 1895, 1945, countryPolys('158')],
+        ['Colonies', 1910, 1945, [...countryPolys('410'), ...countryPolys('408')]],
+        /* Japanese troops moved in in 1940-41 but the French still governed until March 1945: drawn, not counted as Japan's */
+        ['Japanese troops, French rule', 1941, 1944, ['704', '418', '116'].flatMap(countryPolys), true],
+        ['Occupied in war', 1945, 1945, ['704', '418', '116'].flatMap(countryPolys)],
+      ].map(([name, from, to, polys, hosted]) => ({ name, from, to, polys, hosted }));
+    },
+  },
 };
 
-/* Split one row into its kinds of land (E.part). Returns [{ name, to, polys }]. */
+/* Split one row into its kinds of land (E.part). Returns [{ name, from, to, polys }]. */
 function splitRow(E, p, polys, countryPolys) {
   const groups = new Map();
-  const add = (name, to, poly) => { const k = `${name}|${to}`; if (!groups.has(k)) groups.set(k, { name, to, polys: [] }); groups.get(k).polys.push(poly); };
+  const add = (name, to, poly, from = p.FromYear) => { const k = `${name}|${from}|${to}`; if (!groups.has(k)) groups.set(k, { name, from, to, polys: [] }); groups.get(k).polys.push(poly); };
   const last = E.lastYear ? E.lastYear(p) : p.ToYear;
-  const cut = E.carve?.(p);
   let rest = polys;
-  if (cut) {
+  for (const cut of [E.carve?.(p) || []].flat()) {   // a cut with no name is only cut away
     const c = countryPolys(cut.country);
-    for (const poly of polygonClipping.intersection(polys, c)) add(cut.name, last, poly);
-    rest = polygonClipping.difference(polys, c);
+    if (cut.name) for (const poly of polygonClipping.intersection(rest, c)) add(cut.name, last, poly);
+    rest = polygonClipping.difference(rest, c);
   }
   for (const poly of rest) {
     const part = E.part(p, geoCentroid({ type: 'Polygon', coordinates: faceOut(poly) }));
-    if (part) add(part.name, part.to ?? last, poly);
+    if (part) add(part.name, part.to ?? last, poly, part.from);
   }
   return [...groups.values()].map((g) => ({ ...g, polys: g.polys.map(faceOut) }));
 }
@@ -173,10 +233,10 @@ async function main() {
           const area = Math.round((p.Area * geoArea(part)) / whole / 1000) * 1000;
           /* most pieces stay the same from one row to the next: one longer entry instead of a copy */
           const key = JSON.stringify(part.coordinates);
-          const same = shapes.find((s) => s.name === g.name && s.key === key && s.to + 1 === p.FromYear);
+          const same = shapes.find((s) => s.name === g.name && s.key === key && s.to + 1 === g.from);
           if (same) { same.to = g.to; continue; }
           if (!covers.has(key)) covers.set(key, coverShares(part, countries, 0.0005));
-          shapes.push({ name: g.name, side: null, from: p.FromYear, to: g.to, area, wiki: null, cover: covers.get(key), geometry: part, key });
+          shapes.push({ name: g.name, side: null, from: g.from, to: g.to, area, wiki: null, cover: covers.get(key), geometry: part, key });
         }
         if (i % 20 === 0) console.log(`  ${i}/${rows.length}`);
         continue;
@@ -184,6 +244,14 @@ async function main() {
       const cover = coverShares(geometry, countries, 0.0005);
       shapes.push({ name: E.relabel?.(p) || E.rows[p.Name].label, side: E.rows[p.Name].side || null, from: p.FromYear, to: p.ToYear, area: Math.round(p.Area / 1000) * 1000, wiki: p.Wikipedia || null, cover, geometry });
       if (i % 20 === 0) console.log(`  ${i}/${rows.length}`);
+    }
+
+    /* shapes that are not in Cliopatria, or are drawn too roughly there, made from today's countries */
+    for (const x of E.extra ? E.extra((id) => countries.find((c) => c.id === id).lonlat) : []) {
+      const geometry = simplifyShape({ type: 'MultiPolygon', coordinates: x.polys }, 0.008, 0.001);
+      geometry.coordinates = geometry.coordinates.map(faceOut);
+      const area = x.hosted ? 0 : Math.round((geoArea(geometry) * 6371 ** 2) / 1000) * 1000;
+      shapes.push({ name: x.name, side: null, from: x.from, to: x.to, area, wiki: null, cover: x.hosted ? {} : coverShares(geometry, countries, 0.0005), geometry });
     }
 
     /* snapshots: the years between any two border changes, with the shapes that hold for all of them */
