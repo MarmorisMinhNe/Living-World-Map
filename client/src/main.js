@@ -456,7 +456,7 @@ function goToCoords(ll) {
   $('#hint').style.opacity = 0;
 }
 function setHash(h) {
-  try { history.replaceState(null, '', h ? `#${h}` : location.pathname + location.search); } catch { /* ignore */ }
+  try { window.history.replaceState(null, '', h ? `#${h}` : location.pathname + location.search); } catch { /* ignore */ }
 }
 
 /* ---------- compare two countries ---------- */

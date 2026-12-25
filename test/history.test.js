@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { coverRanges, eraAt, fmtPeople, fmtShare, fmtYear, makeScale, peopleRange, rough, rulersAt, snapshotAt } from '../client/src/history/model.js';
 import { ROME } from '../client/src/history/rome.js';
 import { GREECE } from '../client/src/history/greece.js';
+import { BRITAIN } from '../client/src/history/britain.js';
+import fs from 'node:fs';
 import { areaOf, coverShares, simplifyRing, toEqualArea } from '../scripts/history-geo.mjs';
 
 describe('History mode sums', () => {
@@ -111,6 +113,56 @@ describe('Greece data', () => {
     for (const c of GREECE.cities) { expect(c.from, c.id).toBeLessThan(c.to); expect(c.iso3, c.id).toMatch(/^[A-Z]{3}$/); expect(c.sym, c.id).toBeTruthy(); }
     expect(rulersAt(GREECE.rulers, -480).map((r) => r.name)).toEqual(['Athens (democracy)', 'Sparta (two kings)']);
     expect(rulersAt(GREECE.rulers, -330).map((r) => r.name)).toEqual(['Alexander the Great']);
+  });
+});
+
+describe('Britain data', () => {
+  const okLL = (ll) => Math.abs(ll[0]) <= 90 && Math.abs(ll[1]) <= 180;
+  const borders = JSON.parse(fs.readFileSync(new URL('../client/public/history/britain-borders.json', import.meta.url), 'utf8'));
+  const kindsIn = (year) => new Set(snapshotAt(borders, year).shapes.map((i) => borders.shapes[i].name));
+  it('puts every event inside its era, with a place, a fact and a story', () => {
+    expect(new Set(BRITAIN.events.map((e) => e.id)).size).toBe(BRITAIN.events.length);
+    for (const ev of BRITAIN.events) {
+      expect(eraAt(BRITAIN.eras, ev.year).id, `${ev.id} (${ev.year}) should fall in ${ev.era}`).toBe(ev.era);
+      expect(okLL(ev.ll), ev.id).toBe(true);
+      expect(ev.fact && ev.where, ev.id).toBeTruthy();
+      expect(ev.note.length, ev.id).toBeGreaterThan(80);
+      for (const r of ev.routes || []) expect(r.length >= 2 && r.every(okLL), ev.id).toBe(true);
+    }
+  });
+  it('has eras that join up and a slider that covers them all', () => {
+    BRITAIN.eras.forEach((e, i) => {
+      if (i) expect(e.from).toBe(BRITAIN.eras[i - 1].to + 1);
+      expect(eraAt(BRITAIN.eras, e.year)).toBe(e);
+      expect(e.note.length, e.id).toBeGreaterThan(80); expect(e.legacy.length, e.id).toBeGreaterThan(80);
+      if (e.id !== 'epilogue') expect(e.gained && e.paid, e.id).toBeTruthy();
+    });
+    expect(BRITAIN.scale.reduce((t, g) => t + g.share, 0)).toBeCloseTo(1);
+    BRITAIN.scale.forEach((g, i) => { if (i) expect(g.from).toBe(BRITAIN.scale[i - 1].to); });
+  });
+  it('knows who was on the throne every year', () => {
+    for (let y = BRITAIN.from; y <= BRITAIN.to; y++) if (y !== 1659) expect(rulersAt(BRITAIN.rulers, y).length, String(y)).toBeGreaterThan(0);
+  });
+  it('gives every independence flag a year, a place, a story and a picture', () => {
+    expect(new Set(BRITAIN.flags.map((f) => f.iso3)).size).toBe(BRITAIN.flags.length);
+    for (const f of BRITAIN.flags) {
+      expect(f.year >= 1776 && f.year <= 1997, f.iso3).toBe(true);
+      expect(okLL(f.ll) && f.how.length > 30, f.iso3).toBe(true);
+      expect(fs.existsSync(new URL(`../client/public/flags/${f.iso2}.svg`, import.meta.url)), f.iso2).toBe(true);
+    }
+  });
+  it('has a border for every year, and explains every colour on the map', () => {
+    for (let y = BRITAIN.from; y <= BRITAIN.to; y++) expect(snapshotAt(borders, y), String(y)).toBeTruthy();
+    for (const s of borders.shapes) { expect(BRITAIN.shapeColors[s.name], s.name).toBeTruthy(); expect(BRITAIN.legend.some((l) => l.name === s.name), s.name).toBe(true); }
+  });
+  it('fixes the known mistakes in the border data', () => {
+    const share = (year, id) => snapshotAt(borders, year).cover[id] || 0;
+    expect(share(1920, '036')).toBeGreaterThan(0.9);          // Australia stays in until 1931, like Canada
+    expect(share(1920, '124')).toBeGreaterThan(0.9);
+    expect(share(1932, '036')).toBe(0); expect(share(1932, '124')).toBeLessThan(0.1);   // only Newfoundland left
+    expect(share(1830, '276')).toBe(0); expect(share(1945, '276')).toBe(0);             // no Hanover, no occupation zone
+    expect(share(1997, '344')).toBeGreaterThan(0.3); expect(share(1998, '344')).toBe(0); // Hong Kong
+    expect(kindsIn(1880).has('British India')).toBe(true); expect(kindsIn(1960).has('British India')).toBe(false);
   });
 });
 

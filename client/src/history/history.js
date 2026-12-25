@@ -3,23 +3,26 @@
  * cards you can read in order, and "Then and now": how much of today's countries the empire covered,
  * as honest ranges, with today's live population.
  *
- * Words and events: ./rome.js and ./greece.js (hand-written). Borders: /history/<empire>-borders.json
+ * Words and events: ./rome.js, ./greece.js and ./britain.js (hand-written). Borders: /history/<empire>-borders.json
  * (scripts/build-history.mjs). Greece adds city-state pins (`cities`) and a "Gods & heroes" myth layer (`myths`).
+ * Britain adds a colour legend (`legend`) and "Independence flags" (`flags`) that go up as countries leave.
  */
 import { ROME } from './rome.js';
 import { GREECE } from './greece.js';
+import { BRITAIN } from './britain.js';
 import { BUST_CREDIT, caesarBust, laurelBranch, meander } from './roman-art.js';
 import { DAVID_CREDIT, davidHead, mythEmblem } from './greek-art.js';
-import { coverRanges, eraAt, fmtPeople, fmtShare, fmtSpan, fmtYear, makeScale, peopleRange, rough, rulersAt, snapshotAt } from './model.js';
+import { STAMP_CREDIT, pennyBlack, perforation } from './british-art.js';
+import { coverRanges, eraAt, fmtPeople, fmtShare, fmtSpan as spanBCAD, fmtYear as yearBCAD, makeScale, peopleRange, rough, rulersAt, snapshotAt } from './model.js';
 import * as d3 from 'd3';
-import { clamp, esc, flagHTML, num } from '../lib/util.js';
+import { clamp, esc, flagHTML, flagSrc, num } from '../lib/util.js';
 
 export const EMPIRES = [
   { id: 'rome', name: 'Rome', years: '753 BC – 476 AD (East to 1453)', color: ROME.color, data: ROME },
   { id: 'persia', name: 'Achaemenid Persia', years: '550–330 BC', color: '#d9a62e', soon: true },
   { id: 'greece', name: 'Ancient Greece and Alexander', years: '1600–30 BC (epilogue to 1830)', color: GREECE.color, data: GREECE },
   { id: 'france', name: 'French Empire', years: '1534–1962', color: '#3a55c9', soon: true },
-  { id: 'britain', name: 'British Empire', years: '1583–1997', color: '#d23a5a', soon: true },
+  { id: 'britain', name: 'British Empire', years: '1583–1997 (epilogue to today)', color: BRITAIN.color, data: BRITAIN },
 ];
 
 const KINDS = {
@@ -38,16 +41,17 @@ const VERDICT = {
 };
 VERDICT.place = { label: 'Real place', cls: 'place' };
 KINDS.city = { label: 'City-state', glyph: '◉', color: '#e8eef4' };
-const kindOf = (ev) => KINDS[ev.kind === 'city' ? 'city' : ev.kind === 'myth' ? 'myth' : ev.aside ? 'aside' : ev.type] || KINDS.event;
+KINDS.flag = { label: 'Independence', glyph: '⚑', color: '#ffd25c' };
+const kindOf = (ev) => KINDS[ev.kind === 'flag' ? 'flag' : ev.kind === 'city' ? 'city' : ev.kind === 'myth' ? 'myth' : ev.aside ? 'aside' : ev.type] || KINDS.event;
 
 /* each empire's panel dress: header art, the branches around the year, and a picture credit */
 const ART = {
   rome: { header: () => `${caesarBust()}${meander()}`, branch: laurelBranch, credit: BUST_CREDIT },
   greece: { header: (item) => `${item?.kind === 'myth' ? mythEmblem(item.id) : davidHead()}${meander()}`, branch: laurelBranch, credit: DAVID_CREDIT },
+  britain: { header: () => `${pennyBlack()}${perforation()}`, credit: STAMP_CREDIT },
 };
 /* the lines of an event's routes: `routes` (several) or `route` (one), as [[lat, lon], ...] */
 const routesOf = (ev) => ev?.routes || (ev?.route ? [ev.route] : []);
-const yearText = (ev) => ev.yearText || fmtYear(ev.year);
 
 /**
  * hooks: { globe, countries(), recOfKey(key) -> country record, setHash(h), tip(html|null, xy), onOpen(), onClose(),
@@ -59,6 +63,10 @@ export function createHistory(hooks) {
   const card = document.querySelector('#histcard');
   const bar = document.querySelector('#histbar');
   const pickEl = document.querySelector('#histpick');
+  /* the colour legend sits on the map, above the bar (on phones it is inside the card instead) */
+  const legendEl = document.createElement('details');
+  legendEl.id = 'histlegend'; legendEl.className = 'histlegend'; legendEl.hidden = true; legendEl.open = true;
+  pickEl.after(legendEl);
 
   let E = null, borders = null, scale = null;
   let year = 0, era = null, active = null;           // active: the open event, or null for the era card
@@ -69,9 +77,15 @@ export function createHistory(hooks) {
   let showAll = false;                                // all countries in the Then and now list
   let mythsOn = false;                                // Greece: the "Gods & heroes" pins
   try { mythsOn = localStorage.getItem('wm:hmyths') === '1'; } catch { /* storage blocked */ }
+  let flagsOn = true;                                 // Britain: the "Independence flags"
+  try { flagsOn = localStorage.getItem('wm:hflags') !== '0'; } catch { /* storage blocked */ }
+  /* years as text: "117 AD", or just "1920" for an empire whose years are all AD (plainYears) */
+  const fmtYear = (y) => (E?.plainYears ? String(y) : yearBCAD(y));
+  const fmtSpan = (a, b) => (E?.plainYears ? `${a}–${b}` : spanBCAD(a, b));
+  const yearText = (ev) => ev.yearText || fmtYear(ev.year);
   const art = () => ART[E?.id] || null;
   const eraCount = () => E.eras.filter((e) => e.id !== 'epilogue').length;
-  const allItems = () => [...E.events, ...(E.cities || []), ...(E.myths || [])];
+  const allItems = () => [...E.events, ...(E.cities || []), ...(E.myths || []), ...(E.flags || [])];
   const eraLabel = (e) => (e.id === 'epilogue' ? 'Epilogue' : `Era ${e.n} of ${eraCount()}`);
 
   /* ---------- the list under the History button ---------- */
@@ -98,7 +112,9 @@ export function createHistory(hooks) {
     E = x.data;
     for (const c of E.cities || []) c.kind = 'city';
     for (const m of E.myths || []) m.kind = 'myth';
+    for (const f of E.flags || []) { f.kind = 'flag'; f.id = `flag-${f.iso3.toLowerCase()}`; f.title = f.name; }
     scale = makeScale(E.scale);
+    if (borders && borders.empire !== id) { borders = null; shown = fadeFrom = null; }   // the last empire's shapes must not be drawn with this one's list
     active = null; picked = null; showAll = false;
     if (!wasOpen) hooks.onOpen();   // only once: it remembers how today's map looked, to restore it on close
     document.body.classList.add('history-on');
@@ -108,6 +124,7 @@ export function createHistory(hooks) {
     year = at ?? startEra.year;
     era = eraAt(E.eras, year);
     renderBar();
+    renderLegend();
     renderCard();
     globe.setOverlay(layer);
     if (eventId) openEvent(eventId); else fly(at == null ? startEra.camera : era.camera);
@@ -128,7 +145,7 @@ export function createHistory(hooks) {
     stopPlay();
     E = null; active = null; picked = null;
     globe.setOverlay(null);
-    bar.hidden = true; card.hidden = true; pickEl.hidden = true;
+    bar.hidden = true; card.hidden = true; pickEl.hidden = true; legendEl.hidden = true;
     card.innerHTML = ''; bar.innerHTML = '';
     document.body.classList.remove('history-on');
     hooks.tip(null);
@@ -152,6 +169,7 @@ export function createHistory(hooks) {
     if (changed) {
       hooks.setHash(`empire:${E.id}@${year}${active ? `:${active.id}` : ''}`);
       renderBarYear();
+      renderLegend();
       if (eraChanged || force) renderCard(); else renderNow();
       renderPick();
       globe.redraw();
@@ -167,6 +185,7 @@ export function createHistory(hooks) {
       <div class="hb-l">
         <button class="mini icon" data-act="play" aria-label="Play through time"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
         ${E.myths ? `<button class="mini hb-myths" data-act="myths" aria-pressed="${mythsOn}" title="Show the places of the Greek myths"><i></i>Gods &amp; heroes</button>` : ''}
+        ${E.flags ? `<button class="mini hb-myths" data-act="flags" aria-pressed="${flagsOn}" title="Show each country's flag from the year it left the empire"><i></i>Independence flags</button>` : ''}
       </div>
       <div class="hb-track">
         <div class="hb-eras">${E.eras.map((e, i) => `<button data-era="${e.id}" style="left:${pct(e.from)}%;width:${(pct(Math.min(e.to + 1, E.to)) - pct(e.from)).toFixed(3)}%" class="${i % 2 ? 'odd' : ''}${e.id === 'epilogue' ? ' epi' : ''}" title="${esc(e.title)} (${esc(fmtSpan(e.from, e.to))})"><span>${e.id === 'epilogue' ? 'Epilogue' : `${e.n}. ${esc(e.title)}`}</span></button>`).join('')}</div>
@@ -218,6 +237,7 @@ export function createHistory(hooks) {
     bar.querySelector('.hb-year').innerHTML = `<b>${esc(fmtYear(year))}</b><small>${esc(eraLabel(era))}</small>`;
     const mb = bar.querySelector('[data-act=myths]');
     if (mb) mb.setAttribute('aria-pressed', String(mythsOn));
+    bar.querySelector('[data-act=flags]')?.setAttribute('aria-pressed', String(flagsOn));
     for (const b of bar.querySelectorAll('[data-era]')) b.classList.toggle('on', b.dataset.era === era.id);
     for (const t of bar.querySelectorAll('[data-ev]')) t.classList.toggle('on', t.dataset.ev === active?.id);
     /* the button holds both icons and only a class changes, so the element under the pointer never changes
@@ -233,6 +253,7 @@ export function createHistory(hooks) {
     if (b.dataset.era) { stopPlay(); goEra(b.dataset.era); }
     else if (act === 'play') togglePlay();
     else if (act === 'myths') setMyths(!mythsOn);
+    else if (act === 'flags') setFlags(!flagsOn);
     else if (act === 'close') close();
   });
   function setMyths(on) {
@@ -241,6 +262,33 @@ export function createHistory(hooks) {
     if (!on && active?.kind === 'myth') backToEra();
     renderBarYear();
     globe.redraw();
+  }
+
+  function setFlags(on) {
+    flagsOn = on;
+    try { localStorage.setItem('wm:hflags', on ? '1' : '0'); } catch { /* storage blocked */ }
+    if (!on && active?.kind === 'flag') backToEra();
+    renderBarYear();
+    renderLegend();
+    globe.redraw();
+  }
+
+  /* ---------- what the colours mean ---------- */
+  /** Rows for the kinds of land on the map this year, plus the flags once the first one is up. */
+  function legendRows() {
+    const here = new Set(shown ? shown.shapes.map((i) => borders.shapes[i].name) : []);
+    const rows = E.legend.filter((l) => here.has(l.name)).map((l) => `<li><i style="background:${E.shapeColors[l.name]}"></i><span><b>${esc(l.name)}</b>${esc(l.text)}</span></li>`);
+    const up = flagsOn && E.flags ? E.flags.filter((f) => f.year <= year).length : 0;
+    if (up) rows.push(`<li><i class="fl">⚑</i><span><b>Flags: ${up} independent ${up === 1 ? 'country' : 'countries'}</b>Gold edge: left in the last 5 years</span></li>`);
+    return rows.join('');
+  }
+  let legendWas = '';
+  function renderLegend() {
+    const rows = E?.legend && borders?.empire === E.id && !borders.error ? legendRows() : '';
+    legendEl.hidden = !rows;
+    if (rows !== legendWas) { legendWas = rows; legendEl.innerHTML = `<summary>What the colours mean</summary><ul>${rows}</ul>`; }
+    const inCard = card.querySelector('.hc-legend');
+    if (inCard) inCard.innerHTML = rows;
   }
 
   /* play: the whole bar in about 40 seconds */
@@ -274,19 +322,21 @@ export function createHistory(hooks) {
     picked = null;
     active = ev;
     if (ev.kind === 'myth' && !mythsOn) setMyths(true);
+    if (ev.kind === 'flag') { if (!flagsOn) setFlags(true); if (year < ev.year) setYear(ev.year, true); }
     if (ev.kind) hooks.setHash(`empire:${E.id}@${year}:${ev.id}`);   // cities and myths keep the year
     else setYear(ev.year, true);
     renderCard();
     renderBarYear();
     const pts = routesOf(ev).flat();
-    if (pts.length) {
+    if (ev.camera) fly(ev.camera);
+    else if (pts.length) {
       const lats = pts.map((p) => p[0]), lons = pts.map((p) => p[1]);
       const span = Math.max(Math.max(...lats) - Math.min(...lats), (Math.max(...lons) - Math.min(...lons)) * 0.7);
       globe.flyToLL([(Math.max(...lats) + Math.min(...lats)) / 2, (Math.max(...lons) + Math.min(...lons)) / 2], clamp(60 / Math.max(span, 4), 1.6, 8), 1300);
     } else globe.flyToLL(ev.ll, zoomFor(ev), 1300);
   }
   /* how close to fly in: cities and myths are small places, so closer than an event */
-  const zoomFor = (ev) => (ev.aside ? 2.4 : ev.kind ? 26 : 6);
+  const zoomFor = (ev) => (ev.aside ? 2.4 : ev.kind === 'flag' ? 4 : ev.kind ? 26 : 6);
   function backToEra() { active = null; if (!E) return; renderCard(); renderBarYear(); hooks.setHash(`empire:${E.id}@${year}`); fly(era.camera); }
 
   /* ---------- Then and now ---------- */
@@ -353,7 +403,7 @@ export function createHistory(hooks) {
     return `${head(`<span class="edot" style="background:${E.color}"></span>History · ${esc(E.name)}`, e.title, `${esc(eraLabel(e))} · ${esc(fmtSpan(e.from, e.to))}`)}
       <div class="sec hc-now"></div>
       <div class="sec"><h3>The story</h3>${e.note ? paras(e.note) : placeholder(e.prompt)}</div>
-      <div class="sec hc-tn"></div>
+      ${e.gained ? `<div class="sec"><h3>Who gained, who paid</h3><div class="ledger"><div><b>Gained</b>${esc(e.gained)}</div><div><b>Paid</b>${esc(e.paid)}</div></div></div>` : ''}<div class="sec hc-tn"></div>
       <div class="sec"><h3>Still with us today</h3>${e.legacy ? paras(e.legacy) : placeholder(e.legacyPrompt)}</div>
       ${notesHTML('era', e.id)}
       <div class="sec"><h3>In this era</h3><div class="hc-evs">${evs.map((ev) => evButton(ev)).join('')}</div></div>
@@ -399,7 +449,20 @@ export function createHistory(hooks) {
       <div class="sec hc-acts"><button class="act" data-act="era">‹ Back to ${esc(era.title)}</button><button class="act" data-act="fly">Fly there</button></div>
       ${sources()}`;
   }
+  /* a flag's card: how that country left the empire */
+  function flagHTMLCard(f) {
+    const rec = hooks.recOfKey(f.iso3);
+    const gone = year - f.year;
+    return `${head(`<span class="pdot" style="background:${KINDS.flag.color};color:#3a2400">${KINDS.flag.glyph}</span>Independence · ${esc(E.name)}`, f.name, `British rule ended in ${f.year}`)}
+      <div class="sec"><div class="hc-flag"><img src="${flagSrc(f.iso2)}" alt="Flag of ${esc(f.name)} today"><div><b>${f.year}</b><span>${gone > 0 ? `${gone} year${gone === 1 ? '' : 's'} before ${esc(fmtYear(year))}` : 'this year'}</span></div></div></div>
+      <div class="sec"><h3>How it happened</h3>${paras(f.how)}<p class="note">This is today's flag. It may not be the one raised that day.</p></div>
+      ${rec && !rec.stub ? `<div class="sec"><h3>Today</h3><div class="tn-chips"><button data-iso="${esc(f.iso3)}">${flagHTML(rec)}<span>${esc(rec.name)}</span><em>open</em></button></div></div>` : ''}
+      ${notesHTML('flag', f.iso3.toLowerCase())}
+      <div class="sec hc-acts"><button class="act" data-act="era">‹ Back to ${esc(era.title)}</button><button class="act" data-act="fly">Fly there</button></div>
+      ${sources()}`;
+  }
   function eventHTML(ev) {
+    if (ev.kind === 'flag') return flagHTMLCard(ev);
     if (ev.kind === 'city') return cityHTML(ev);
     if (ev.kind === 'myth') return mythHTML(ev);
     const k = kindOf(ev);
@@ -423,7 +486,7 @@ export function createHistory(hooks) {
   }
   function sources() {
     return `<div class="sec src"><details><summary>How do we know? Sources</summary>
-      <p>Borders: <a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a>, Seshat Global History Databank (CC BY 4.0). It is one careful version of history: ancient borders are often guesses, and today's coastlines are drawn instead of ancient ones.</p>
+      <p>Borders: <a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a>, Seshat Global History Databank (CC BY 4.0). ${E.sources ? 'It is one careful version of history: borders far from the coast were often claims on paper, not real control.' : 'It is one careful version of history: ancient borders are often guesses, and today\'s coastlines are drawn instead of ancient ones.'}</p>${(E.sources || []).map((t) => `<p>${esc(t)}</p>`).join('')}
       <p>Then and now: we measure how much of each of today's countries the border covers, then widen every share by ±${Math.round(era.margin * 100)}% for this era, because the border itself is uncertain. Today's population is live from the World Bank.</p>${E.myths ? '<p>Myth places: where ancient writers set the stories. Many, like Odysseus\' route, are guesses that readers have argued about since ancient times.</p>' : ''}${art()?.credit ? `<p>${art().credit}</p>` : ''}</details></div>`;
   }
 
@@ -446,7 +509,7 @@ export function createHistory(hooks) {
           <div class="stat"><div class="k">Land</div><div class="v sm">${T.snap ? esc(areaText(T.snap.area, era.margin)) : T.loading ? 'Loading…' : '–'}</div></div>
           ${era.peopleThen ? `<div class="stat"><div class="k">People then</div><div class="v sm">about ${esc(fmtPeople(era.peopleThen[0]).replace(' million', ''))}–${esc(fmtPeople(era.peopleThen[1]))} <em>(historians disagree)</em></div></div>` : ''}
         </div>
-        ${names.length ? `<div class="hc-names">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
+        ${E.legend ? `<ul class="hc-legend histlegend-in">${T.snap ? legendRows() : ''}</ul>` : names.length ? `<div class="hc-names">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
         ${T.gap ? `<p class="note">${esc(E.gapNote ? E.gapNote(year) : year >= 1204 && year <= 1261 ? 'Crusaders hold Constantinople (1204–1261). The Roman successor states are not drawn.' : 'No border drawn for this year.')}</p>` : ''}`;
     }
     if (tn) tn.innerHTML = tnHTML(T);
@@ -592,6 +655,7 @@ export function createHistory(hooks) {
       if (!E) return;
       const { ctx, projection, facing, W, H, cx, cy, r } = env;
       hits = [];
+      drawFlags(env);
       drawPins(env);
       /* the part of the screen not under the card and the bar */
       const view = W > 760 ? { x0: 0, y0: 0, x1: W - 440, y1: H - 100 } : { x0: 0, y0: 90, x1: W, y1: H - Math.min(H * 0.46, 520) - 160 };
@@ -670,6 +734,7 @@ export function createHistory(hooks) {
       if ((h?.ev || null) !== (hoverItem?.ev || null)) { hoverItem = h; globe.redraw(); }
       if (h) {
         const k = kindOf(h.ev), it = h.ev;
+        if (it.kind === 'flag') { hooks.tip(`<div class="row"><img class="fl img" src="${flagSrc(it.iso2)}" alt=""><div><b>${esc(it.name)}</b></div></div><div class="s">British rule ended in ${it.year}</div><div class="go">Click for how it happened</div>`, xy); return; }
         const sub = it.kind === 'city' ? `${it.sanctuary ? 'Sanctuary' : 'City-state'} · today ${it.today}` : it.kind === 'myth' ? `Myth · ${it.where}` : `${yearText(it)} · ${it.where}`;
         hooks.tip(`<div class="row"><span class="pdot${it.kind === 'city' ? ' city' : ''}" style="background:${k.color}">${esc(it.sym || k.glyph)}</span><div><b>${esc(it.title || it.name)}</b></div></div><div class="s">${esc(sub)}</div><div class="go">Click for the story</div>`, xy);
       }
@@ -729,6 +794,42 @@ export function createHistory(hooks) {
       ctx.closePath(); ctx.fillStyle = '#f1d488'; ctx.fill(); ctx.strokeStyle = '#6b4c0c'; ctx.lineWidth = 1; ctx.stroke();
       if (on || hov) { ctx.font = `700 ${on ? 14 : 12.5}px Cinzel, serif`; ctx.textAlign = 'left'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(8,24,36,0.88)'; ctx.strokeText(m.title, x + 13 * k, y + 4.5); ctx.fillStyle = '#f6e3a8'; ctx.fillText(m.title, x + 13 * k, y + 4.5); }
       hits.push({ ev: m, x, y, r: 13 * k });
+    }
+  }
+  /* Britain: a flag goes up on each country from the year it left. New ones are bigger, with a gold edge. Where
+     flags would cover each other (the Caribbean, the Gulf), the older one shrinks to a dot until you zoom in. */
+  const flagImgs = new Map();
+  function flagImg(iso2) {
+    let im = flagImgs.get(iso2);
+    if (!im) { im = new Image(); im.onload = () => globe.redraw(); im.src = flagSrc(iso2); flagImgs.set(iso2, im); }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+  function drawFlags(env) {
+    if (!E.flags || !flagsOn) return;
+    const { ctx, projection, facing } = env;
+    const boxes = [];
+    const up = E.flags.filter((f) => f.year <= year).sort((a, b) => (b === active) - (a === active) || (b === hoverItem?.ev) - (a === hoverItem?.ev) || b.year - a.year);
+    for (const f of up) {
+      const p = [f.ll[1], f.ll[0]];
+      if (!facing(p)) continue;
+      const [x, y] = projection(p);
+      if (x < -40 || y < -40 || x > env.W + 40 || y > env.H + 40) continue;
+      const big = year - f.year <= 5 || f === active || f === hoverItem?.ev;
+      const w = big ? 30 : 21, h = w * 0.72, top = y - h - 8;
+      const b = { x0: x - 2, y0: top - 2, x1: x + w + 2, y1: y };
+      const im = flagImg(f.iso2);
+      if (!im || boxes.some((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1)) {
+        ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fillStyle = big ? '#ffd25c' : '#fff'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#101a22'; ctx.stroke();
+        hits.push({ ev: f, x, y, r: 7 });
+        continue;
+      }
+      boxes.push(b);
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 5;
+      ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, top, 2, y - top);
+      ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(im, x, top, w, h); ctx.restore();
+      ctx.lineWidth = big ? 2 : 1; ctx.strokeStyle = big ? '#ffd25c' : 'rgba(255,255,255,0.8)'; ctx.strokeRect(x, top, w, h);
+      hits.push({ ev: f, x: x + w / 2, y: top + h / 2, r: w * 0.55 });
     }
   }
   function label(ctx, text, x, y, size) {

@@ -12,14 +12,15 @@
  * Run once: node scripts/build-history.mjs            (downloads Cliopatria into .cache/history the first time)
  *       or: node scripts/build-history.mjs <path to cliopatria.geojson>
  *  one only: node scripts/build-history.mjs --only greece
- * The words, eras and events are not made here: they are hand-written in client/src/history/rome.js and greece.js.
+ * The words, eras and events are not made here: they are hand-written in client/src/history/rome.js, greece.js and britain.js.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as topojson from 'topojson-client';
-import { geoArea } from 'd3';
+import polygonClipping from 'polygon-clipping';
+import { geoArea, geoCentroid } from 'd3';
 import { bboxOf, coverShares, areaOf, polygonsOf, simplifyShape, toEqualArea } from './history-geo.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -67,7 +68,56 @@ const EMPIRES = {
     /* Cliopatria files Alexander's conquests of 331-324 BC under "Ptolemaic Kingdom"; on the site that is Alexander's empire */
     relabel: (p) => ((p.Name === 'Macedonian Empire' && p.FromYear >= -337 && p.ToYear <= -302) || (p.Name === 'Ptolemaic Kingdom' && p.ToYear < -323) ? "Alexander's empire" : null),
   },
+  /* Britain: every row that belonged to the Crown or the East India Company. The site colours land by the kind
+     of rule it was under, not by row, so `part` sorts each separate piece of land into one of four kinds. */
+  britain: {
+    rows: Object.fromEntries(['Kingdom of England', 'Commonwealth of England', 'English Colonial Empire', 'Kingdom of Great Britain',
+      'United Kingdom', 'British Empire', 'British Colonial Empire', 'British Africa', 'British Cape Colony', 'British Ceylon',
+      'British East India Company', 'British Gold Coast', 'British Raj', 'British Overseas Territories', 'East Africa Protectorate',
+      'Freetown Colony', 'North West Company', 'Bahrain', 'Emirate of Kuwait', 'Qatar', 'Trucial States', 'Commonwealth of Australia'].map((n) => [n, { label: n }])),
+    from: 1583, to: 2024,
+    /* Cliopatria takes Australia out in 1905 but Canada and South Africa in 1932 (the Statute of Westminster was
+       passed in December 1931). All three follow the 1931 rule here. */
+    skip: (p) => p.Name === 'Commonwealth of Australia' && p.FromYear > 1931,
+    lastYear: (p) => (p.Name === 'Commonwealth of Australia' ? Math.min(p.ToYear, 1931) : p.ToYear),
+    detail: (row) => (row.Area > 1e6 ? 0.09 : 0.03),
+    /* the Union of South Africa (1910) is joined on to the rest of British Africa in the data, so it is cut out */
+    carve: (p) => (p.Name === 'British Africa' && p.ToYear >= 1911 && p.ToYear <= 1931 ? { country: '710', name: 'Settler colonies and Dominions' } : null),
+    part: (p, [lon, lat]) => {
+      if (/^Kingdom|^United|^Commonwealth of England/.test(p.Name)) return { name: 'Britain and Ireland' };
+      /* not British land: Hanover only shared a king (to 1837), and the zone in Germany was an occupation (1945-) */
+      if (p.Name === 'British Empire' && lon > 5 && lon < 16 && lat > 46) return null;
+      if (/Raj|East India/.test(p.Name)) return { name: lat < 10 && lon > 79 && lon < 82.5 ? 'Colonies and protectorates' : 'British India' };   // Ceylon was run separately
+      if (lat > 24 && lon < -50) return { name: 'Settler colonies and Dominions' };
+      if ((lat < -10 && lon > 112 && lon < 155) || (lat < -33 && lon > 165)) return { name: 'Settler colonies and Dominions' };
+      /* Hong Kong was handed over on 1 July 1997; the data keeps it to 1999 */
+      if (p.ToYear > 1997 && p.FromYear < 1998 && lat > 21 && lat < 24 && lon > 113 && lon < 115) return { name: 'Colonies and protectorates', to: 1997 };
+      return { name: 'Colonies and protectorates' };
+    },
+  },
 };
+
+/* Split one row into its kinds of land (E.part). Returns [{ name, to, polys }]. */
+function splitRow(E, p, polys, countryPolys) {
+  const groups = new Map();
+  const add = (name, to, poly) => { const k = `${name}|${to}`; if (!groups.has(k)) groups.set(k, { name, to, polys: [] }); groups.get(k).polys.push(poly); };
+  const last = E.lastYear ? E.lastYear(p) : p.ToYear;
+  const cut = E.carve?.(p);
+  let rest = polys;
+  if (cut) {
+    const c = countryPolys(cut.country);
+    for (const poly of polygonClipping.intersection(polys, c)) add(cut.name, last, poly);
+    rest = polygonClipping.difference(polys, c);
+  }
+  for (const poly of rest) {
+    const part = E.part(p, geoCentroid({ type: 'Polygon', coordinates: faceOut(poly) }));
+    if (part) add(part.name, part.to ?? last, poly);
+  }
+  return [...groups.values()].map((g) => ({ ...g, polys: g.polys.map(faceOut) }));
+}
+/* d3 draws on a sphere, where a ring's direction says which side is inside: a ring that seems to cover
+   more than half the Earth is turned round, or the empire would be drawn as everything except itself */
+const faceOut = (poly) => (geoArea({ type: 'Polygon', coordinates: poly }) > 2 * Math.PI ? poly.map((ring) => ring.slice().reverse()) : poly);
 
 async function cliopatria() {
   const arg = process.argv[2];
@@ -90,7 +140,7 @@ function modernCountries() {
     .filter((f) => f.id !== '010')
     .map((f) => {
       const polys = toEqualArea(polygonsOf(f.geometry));
-      return { id: f.id || f.properties.name, name: f.properties.name, polys, box: bboxOf(polys), area: areaOf(polys) };
+      return { id: f.id || f.properties.name, name: f.properties.name, lonlat: polygonsOf(f.geometry), polys, box: bboxOf(polys), area: areaOf(polys) };
     });
 }
 
@@ -105,19 +155,32 @@ async function main() {
   const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
   for (const [id, E] of Object.entries(EMPIRES)) {
     if (only && id !== only) continue;
-    const rows = all.filter((f) => f.properties.Type === 'POLITY' && E.rows[f.properties.Name] && f.properties.ToYear >= E.from && f.properties.FromYear <= E.to)
+    const rows = all.filter((f) => f.properties.Type === 'POLITY' && E.rows[f.properties.Name] && f.properties.ToYear >= E.from && f.properties.FromYear <= E.to && !E.skip?.(f.properties))
       .sort((a, b) => a.properties.FromYear - b.properties.FromYear);
     console.log(`${id}: ${rows.length} rows`);
 
     /* one shape per row, each with its cover of today's countries */
-    const shapes = [];
+    const shapes = [], covers = new Map();
     for (const [i, row] of rows.entries()) {
       const p = row.properties;
       const geometry = simplifyShape(row.geometry, E.detail(p), 0.004);
       if (!geometry) continue;
-      /* d3 draws on a sphere, where a ring's direction says which side is inside: a ring that seems to cover
-         more than half the Earth is turned round, or the empire would be drawn as everything except itself */
-      geometry.coordinates = geometry.coordinates.map((poly) => (geoArea({ type: 'Polygon', coordinates: poly }) > 2 * Math.PI ? poly.map((ring) => ring.slice().reverse()) : poly));
+      geometry.coordinates = geometry.coordinates.map(faceOut);
+      if (E.part) {
+        const whole = geoArea(geometry);
+        for (const g of splitRow(E, p, geometry.coordinates, (id) => countries.find((c) => c.id === id).lonlat)) {
+          const part = { type: 'MultiPolygon', coordinates: g.polys };
+          const area = Math.round((p.Area * geoArea(part)) / whole / 1000) * 1000;
+          /* most pieces stay the same from one row to the next: one longer entry instead of a copy */
+          const key = JSON.stringify(part.coordinates);
+          const same = shapes.find((s) => s.name === g.name && s.key === key && s.to + 1 === p.FromYear);
+          if (same) { same.to = g.to; continue; }
+          if (!covers.has(key)) covers.set(key, coverShares(part, countries, 0.0005));
+          shapes.push({ name: g.name, side: null, from: p.FromYear, to: g.to, area, wiki: null, cover: covers.get(key), geometry: part, key });
+        }
+        if (i % 20 === 0) console.log(`  ${i}/${rows.length}`);
+        continue;
+      }
       const cover = coverShares(geometry, countries, 0.0005);
       shapes.push({ name: E.relabel?.(p) || E.rows[p.Name].label, side: E.rows[p.Name].side || null, from: p.FromYear, to: p.ToYear, area: Math.round(p.Area / 1000) * 1000, wiki: p.Wikipedia || null, cover, geometry });
       if (i % 20 === 0) console.log(`  ${i}/${rows.length}`);
@@ -139,7 +202,7 @@ async function main() {
       empire: id,
       source: { name: 'Cliopatria, Seshat Global History Databank', license: 'CC BY 4.0', url: 'https://github.com/Seshat-Global-History-Databank/cliopatria' },
       built: new Date().toISOString().slice(0, 10),
-      shapes: shapes.map(({ cover, ...s }) => s),
+      shapes: shapes.map(({ cover, key, ...s }) => s),
       snapshots,
     };
     const dest = path.join(outDir, `${id}-borders.json`);
