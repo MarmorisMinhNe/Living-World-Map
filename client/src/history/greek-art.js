@@ -5,7 +5,7 @@
  */
 
 /** Michelangelo's David, 1501–04 (Galleria dell'Accademia, Florence). A Renaissance statue in the spirit of Greek sculpture. */
-export const davidHead = () => '<img class="bust photo" src="/history/art/david-head.webp" alt="" width="300" height="426" decoding="async">';
+export const davidHead = () => '<img class="bust photo" src="/history/art/david-head-v2.webp" alt="" width="300" height="413" decoding="async">';
 export const DAVID_CREDIT = 'Header statue: Michelangelo, <i>David</i>, 1501–04, Galleria dell\'Accademia, Florence. It is a Renaissance work made in the spirit of ancient Greek sculpture, not an ancient one.';
 
 /** A Cretan labyrinth in the square form of Knossos' coins, with the bull's head in the middle. */

@@ -24,7 +24,7 @@ body .top{width:min(620px,calc(100% - 32px))}
 #histcard[data-theme=greece] .kicker .edot{background:var(--soot)!important}
 #histcard[data-theme=greece] h2{font-family:Cinzel,serif;font-weight:800;font-stretch:normal;font-size:23px;line-height:1.2;letter-spacing:.02em;color:#120804}
 #histcard[data-theme=greece] .sub{color:#3a1a08;font-weight:600}
-#histcard[data-theme=greece] .bust{position:absolute;right:8px;bottom:16px;width:108px;height:auto;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+#histcard[data-theme=greece] .bust{position:absolute;right:34px;bottom:16px;width:94px;height:auto;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
 #histcard[data-theme=greece] .emblem{position:absolute;right:16px;top:50px;width:104px;height:104px;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
 #histcard[data-theme=greece] .x{z-index:3;background:var(--soot);color:var(--ink2);border:1px solid var(--soot);top:12px;right:12px;width:30px;height:30px;padding:0;border-radius:8px}
 #histcard[data-theme=greece] .meander{position:absolute;left:0;right:0;bottom:0;height:16px;border-top:1.5px solid var(--soot);border-bottom:1.5px solid var(--soot);
@@ -129,6 +129,9 @@ body .top{width:min(620px,calc(100% - 32px))}
 /* the bar along the bottom */
 .histbar{position:absolute;z-index:6;left:calc(max(16px,env(safe-area-inset-left,0px)) + 56px);right:440px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:rgba(6,24,36,.92);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.35)}
 .histbar .hb-l,.histbar .hb-r{display:flex;align-items:center;gap:8px}
+.histbar button svg{pointer-events:none}
+.histbar [data-act=play] .i-pause,.histbar [data-act=play].playing .i-play{display:none}
+.histbar [data-act=play].playing .i-pause{display:block}
 .histbar .hb-track{position:relative;height:56px}
 .histbar .hb-eras{position:absolute;left:0;right:0;top:0;height:22px}
 .histbar .hb-eras button{position:absolute;top:0;height:22px;border:0;border-radius:5px;background:color-mix(in srgb,var(--ec,#c7343f) 32%,transparent);color:#ffd9d4;font:600 11px Inter,sans-serif;cursor:pointer;overflow:hidden;padding:0 6px;text-align:left;white-space:nowrap;text-overflow:ellipsis;border-right:2px solid rgba(6,24,36,.92)}

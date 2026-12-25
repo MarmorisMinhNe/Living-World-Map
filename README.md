@@ -62,7 +62,7 @@ The **History** button opens an empire on the globe. Rome is the first: drag the
 | `client/src/history/model.js` | The sums (which border is in force, share ranges, people today), tested in `test/history.test.js` |
 | `client/public/history/rome-borders.json`, `greece-borders.json` | Borders made by `node scripts/build-history.mjs` (one empire: `--only greece`) from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (Seshat Global History Databank, CC BY 4.0). Run it again only to add an empire or change the detail |
 | `client/src/history/roman-art.js`, `client/public/history/art/caesar-bust.webp` | Rome's panel look: green laurels and the Greek-key band (SVG), and Caesar's bust, cut out from the Met's public-domain photo of Andrea Ferrucci's *Julius Caesar* (about 1512–14) |
-| `client/src/history/greek-art.js`, `client/public/history/art/david-head.webp` | Greece's vase look: the head of Michelangelo's *David* (cut out like Caesar), the black Greek-key band, and the black medallions of myth cards (SVG). The laurels are Rome's green ones |
+| `client/src/history/greek-art.js`, `client/public/history/art/david-head-v2.webp` | Greece's vase look: the head of Michelangelo's *David* (cut out like Caesar), the black Greek-key band, and the black medallions of myth cards (SVG). The laurels are Rome's green ones |
 
 ## Run it on your computer
 

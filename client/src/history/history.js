@@ -165,7 +165,7 @@ export function createHistory(hooks) {
     bar.dataset.theme = E.id;
     bar.innerHTML = `
       <div class="hb-l">
-        <button class="mini icon" data-act="play" aria-label="Play through time"></button>
+        <button class="mini icon" data-act="play" aria-label="Play through time"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
         ${E.myths ? `<button class="mini hb-myths" data-act="myths" aria-pressed="${mythsOn}" title="Show the places of the Greek myths"><i></i>Gods &amp; heroes</button>` : ''}
       </div>
       <div class="hb-track">
@@ -220,8 +220,10 @@ export function createHistory(hooks) {
     if (mb) mb.setAttribute('aria-pressed', String(mythsOn));
     for (const b of bar.querySelectorAll('[data-era]')) b.classList.toggle('on', b.dataset.era === era.id);
     for (const t of bar.querySelectorAll('[data-ev]')) t.classList.toggle('on', t.dataset.ev === active?.id);
+    /* the button holds both icons and only a class changes, so the element under the pointer never changes
+       while playing (replacing the icon on every tick made clicks on Pause get lost) */
     const playBtn = bar.querySelector('[data-act=play]');
-    playBtn.innerHTML = playTimer ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
+    playBtn.classList.toggle('playing', !!playTimer);
     playBtn.setAttribute('aria-label', playTimer ? 'Pause' : 'Play through time');
   }
   bar.addEventListener('click', (e) => {
