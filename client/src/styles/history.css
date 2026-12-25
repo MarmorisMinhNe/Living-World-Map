@@ -13,6 +13,44 @@
 
 /* room for the History button next to the title */
 body .top{width:min(620px,calc(100% - 32px))}
+/* ---------- Greece's panel: a black-figure vase. Terracotta header with black lettering, Michelangelo's David,
+   a black Greek-key band, green laurels around the year; myth cards show a black medallion ---------- */
+#histcard[data-theme=greece]{--clay:#c4652a;--clay2:#e28a46;--ink2:#f0a868;--soot:#1a0c05;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M14 4c3 3 3 7 0 10c-3-3-3-7 0-10z' fill='%23e28a46' fill-opacity='.05'/%3E%3Ccircle cx='0' cy='0' r='1.6' fill='%23e28a46' fill-opacity='.08'/%3E%3Ccircle cx='28' cy='28' r='1.6' fill='%23e28a46' fill-opacity='.08'/%3E%3C/svg%3E"),
+    linear-gradient(180deg,#24140a 0,#170c06 100%);
+  border:2px solid #e0a066;box-shadow:0 10px 40px rgba(0,0,0,.5),inset 0 0 0 5px rgba(23,12,6,.9),inset 0 0 0 6px rgba(224,160,102,.45);scrollbar-color:var(--clay) transparent}
+#histcard[data-theme=greece] .hc-h{background:radial-gradient(ellipse at 30% 0,#e28a46 0,#c4652a 60%,#a9521f 100%);border-bottom:0;padding:18px 132px 30px 20px;min-height:178px}
+#histcard[data-theme=greece] .kicker{color:var(--soot);font-family:Cinzel,serif;letter-spacing:.12em}
+#histcard[data-theme=greece] .kicker .edot{background:var(--soot)!important}
+#histcard[data-theme=greece] h2{font-family:Cinzel,serif;font-weight:800;font-stretch:normal;font-size:23px;line-height:1.2;letter-spacing:.02em;color:#120804}
+#histcard[data-theme=greece] .sub{color:#3a1a08;font-weight:600}
+#histcard[data-theme=greece] .bust{position:absolute;right:8px;bottom:16px;width:108px;height:auto;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+#histcard[data-theme=greece] .emblem{position:absolute;right:16px;top:50px;width:104px;height:104px;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+#histcard[data-theme=greece] .x{z-index:3;background:var(--soot);color:var(--ink2);border:1px solid var(--soot);top:12px;right:12px;width:30px;height:30px;padding:0;border-radius:8px}
+#histcard[data-theme=greece] .meander{position:absolute;left:0;right:0;bottom:0;height:16px;border-top:1.5px solid var(--soot);border-bottom:1.5px solid var(--soot);
+  background:var(--clay) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='13'%3E%3Cpath d='M1 11.5V2H11V8H6V5M11 11.5H16' fill='none' stroke='%231a0c05' stroke-width='1.8'/%3E%3C/svg%3E") repeat-x 0 1px}
+#histcard[data-theme=greece] .sec{border-color:transparent;background:linear-gradient(90deg,transparent,rgba(224,160,102,.55),transparent) no-repeat top/100% 1px}
+#histcard[data-theme=greece] .sec h3{font-family:Cinzel,serif;font-weight:700;letter-spacing:.06em;color:var(--ink2)}
+#histcard[data-theme=greece] .sec h3::before{background:#d0743a;transform:rotate(45deg);width:7px;height:7px;border-radius:1px}
+#histcard[data-theme=greece] .hc-year{display:flex;align-items:center;justify-content:center;gap:6px;font-family:Cinzel,serif;font-weight:800;font-stretch:normal;font-size:34px;color:var(--ink2);text-shadow:0 2px 0 rgba(0,0,0,.45)}
+#histcard[data-theme=greece] .hc-year .laurel{width:40px;height:78px;flex:none}
+#histcard[data-theme=greece] .hc-year .laurel.flip{transform:scaleX(-1)}
+#histcard[data-theme=greece] .stat,#histcard[data-theme=greece] .fact,#histcard[data-theme=greece] .fighters div{background:rgba(196,101,42,.1);border:1px solid rgba(224,160,102,.35);border-top:3px solid #d0743a}
+#histcard[data-theme=greece] .fact{border-top:1px solid rgba(224,160,102,.35);border-left:3px solid #d0743a}
+#histcard[data-theme=greece] .stat .k{color:#d9a47a}
+#histcard[data-theme=greece] p,#histcard[data-theme=greece] .stat .v{color:#f2dfcc}
+#histcard[data-theme=greece] .stat em,#histcard[data-theme=greece] .note,#histcard[data-theme=greece] .hc-evs small,#histcard[data-theme=greece] .src details,#histcard[data-theme=greece] .src p,#histcard[data-theme=greece] .fighters span{color:#d9b494}
+#histcard[data-theme=greece] .hc-names span,#histcard[data-theme=greece] .tn-chips button,#histcard[data-theme=greece] .act{background:rgba(196,101,42,.12);border-color:rgba(224,160,102,.45);color:#fbe7d3}
+#histcard[data-theme=greece] .tn-chips button:hover:not(:disabled),#histcard[data-theme=greece] .act:hover{border-color:var(--ink2)}
+#histcard[data-theme=greece] .tn-chips em,#histcard[data-theme=greece] .tn-sum b,#histcard[data-theme=greece] .src a{color:#f5b27a}
+#histcard[data-theme=greece] .hc-evs button:hover{background:rgba(196,101,42,.14)}
+#histcard[data-theme=greece] .stamp{background:#2a170b}
+#histcard[data-theme=greece] .hc-mine textarea{background:#f6ead8 linear-gradient(transparent 27px,rgba(140,70,20,.18) 28px) 0 6px/100% 28px;color:#3a1a08;border:1.5px solid #e0a066;font:400 15px/28px Georgia,serif;padding:4px 12px;min-height:118px}
+#histcard[data-theme=greece] .hc-mine textarea::placeholder{color:#8a5a3a;font-style:italic}
+#histcard[data-theme=greece] .hc-mine textarea:focus{border-color:#ffd7b0;box-shadow:0 0 0 3px rgba(240,168,104,.35)}
+#histcard[data-theme=greece] .hn-state{color:#e4c3a6}
+#histcard[data-theme=greece] .hn-foot .mini{background:rgba(196,101,42,.15);color:var(--ink2);border:1px solid #d0743a}
+
 @media(max-width:1100px){body .top{width:min(470px,calc(100% - 32px))}.brow .mini span{display:none}}
 
 /* while History is on, today's tools step aside */
@@ -75,6 +113,10 @@ body .top{width:min(620px,calc(100% - 32px))}
 #histcard .stamp.disputed{--sc:#e99a2c}
 #histcard .stamp.myth{--sc:#ef6a5b}
 #histcard .stamp.true{--sc:#56c271}
+#histcard .stamp.place{--sc:#6fb3e8}
+#histcard .stamps{display:grid;gap:10px}
+#histcard .stat.wide{grid-column:1/-1}
+#histcard .pdot.city{background:#eef2f6;color:#26323f}
 #histcard .fighters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #histcard .fighters div{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:9px 10px}
 #histcard .fighters b{display:block;font:700 14px Archivo,sans-serif;font-stretch:112%;margin-bottom:2px}
@@ -89,11 +131,11 @@ body .top{width:min(620px,calc(100% - 32px))}
 .histbar .hb-l,.histbar .hb-r{display:flex;align-items:center;gap:8px}
 .histbar .hb-track{position:relative;height:56px}
 .histbar .hb-eras{position:absolute;left:0;right:0;top:0;height:22px}
-.histbar .hb-eras button{position:absolute;top:0;height:22px;border:0;border-radius:5px;background:rgba(199,52,63,.32);color:#ffd9d4;font:600 11px Inter,sans-serif;cursor:pointer;overflow:hidden;padding:0 6px;text-align:left;white-space:nowrap;text-overflow:ellipsis;border-right:2px solid rgba(6,24,36,.92)}
-.histbar .hb-eras button.odd{background:rgba(199,52,63,.2)}
+.histbar .hb-eras button{position:absolute;top:0;height:22px;border:0;border-radius:5px;background:color-mix(in srgb,var(--ec,#c7343f) 32%,transparent);color:#ffd9d4;font:600 11px Inter,sans-serif;cursor:pointer;overflow:hidden;padding:0 6px;text-align:left;white-space:nowrap;text-overflow:ellipsis;border-right:2px solid rgba(6,24,36,.92)}
+.histbar .hb-eras button.odd{background:color-mix(in srgb,var(--ec,#c7343f) 20%,transparent)}
 .histbar .hb-eras button.epi{background:rgba(142,79,196,.3);color:#ead9ff}
 .histbar .hb-eras button span{display:block;overflow:hidden;text-overflow:ellipsis}
-.histbar .hb-eras button.on{background:rgba(199,52,63,.7);color:#fff}
+.histbar .hb-eras button.on{background:color-mix(in srgb,var(--ec,#c7343f) 70%,transparent);color:#fff}
 .histbar .hb-eras button.epi.on{background:rgba(142,79,196,.75)}
 .histbar .hb-eras button:hover{filter:brightness(1.25)}
 .histbar .hb-ticks{position:absolute;left:0;right:0;top:23px;height:16px;cursor:pointer;touch-action:manipulation}
@@ -108,6 +150,16 @@ body .top{width:min(620px,calc(100% - 32px))}
 .histbar .hb-year{display:flex;flex-direction:column;align-items:flex-end;min-width:86px;line-height:1.1}
 .histbar .hb-year b{font:800 20px Archivo,sans-serif;font-stretch:112%;color:#fff3e4;white-space:nowrap}
 .histbar .hb-year small{font-size:11.5px;color:var(--mute)}
+
+/* Greece: the "Gods & heroes" switch */
+.histbar .hb-myths{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border:1px solid #c9a34a;background:rgba(201,163,74,.12);color:#f1d488;font:600 12.5px Inter,sans-serif;padding:5px 11px;border-radius:999px;cursor:pointer}
+.histbar .hb-myths i{position:relative;width:26px;height:15px;border-radius:9px;background:#4a4030;transition:background .15s}
+.histbar .hb-myths i::after{content:'';position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#d8cfb8;transition:transform .15s}
+.histbar .hb-myths[aria-pressed=true] i{background:#c9a34a}
+.histbar .hb-myths[aria-pressed=true] i::after{transform:translateX(11px);background:#fff}
+.histbar[data-theme=greece] .hb-eras button{color:#ffe6d2}
+.histbar[data-theme=greece] .hb-eras button.epi{background:rgba(120,140,160,.3);color:#e4edf5}
+.histbar[data-theme=greece] .hb-eras button.epi.on{background:rgba(120,140,160,.7)}
 
 /* the visitor's own notes */
 #histcard .hc-mine textarea{display:block;width:100%;box-sizing:border-box;min-height:92px;resize:vertical;border-radius:10px;padding:9px 11px;font:400 14px/1.45 Inter,sans-serif;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line)}

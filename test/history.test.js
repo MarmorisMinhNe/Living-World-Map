@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { coverRanges, eraAt, fmtPeople, fmtShare, fmtYear, makeScale, peopleRange, rough, rulersAt, snapshotAt } from '../client/src/history/model.js';
 import { ROME } from '../client/src/history/rome.js';
+import { GREECE } from '../client/src/history/greece.js';
 import { areaOf, coverShares, simplifyRing, toEqualArea } from '../scripts/history-geo.mjs';
 
 describe('History mode sums', () => {
@@ -69,6 +70,47 @@ describe('Rome data', () => {
   it('has the story written for every era and event', () => {
     for (const e of ROME.eras) { expect(e.note.length, e.id).toBeGreaterThan(80); expect(e.legacy.length, e.id).toBeGreaterThan(80); }
     for (const ev of ROME.events) expect(ev.note.length, ev.id).toBeGreaterThan(80);
+  });
+});
+
+describe('Greece data', () => {
+  const okLL = (ll) => Math.abs(ll[0]) <= 90 && Math.abs(ll[1]) <= 180;
+  it('has unique ids across events, cities and myths', () => {
+    const ids = [...GREECE.events, ...GREECE.cities, ...GREECE.myths].map((x) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('puts every event inside its era, with a place, a fact and a story', () => {
+    for (const ev of GREECE.events) {
+      expect(eraAt(GREECE.eras, ev.year).id, `${ev.id} (${ev.year}) should fall in ${ev.era}`).toBe(ev.era);
+      expect(okLL(ev.ll), ev.id).toBe(true);
+      expect(ev.fact, ev.id).toBeTruthy();
+      expect(ev.note.length, ev.id).toBeGreaterThan(80);
+      for (const r of ev.routes || []) { expect(r.length, ev.id).toBeGreaterThanOrEqual(2); expect(r.every(okLL), ev.id).toBe(true); }
+    }
+  });
+  it('has eras that join up and a slider that covers them all', () => {
+    GREECE.eras.forEach((e, i) => {
+      if (i) expect(e.from).toBe(GREECE.eras[i - 1].to + 1);
+      expect(eraAt(GREECE.eras, e.year)).toBe(e);
+      expect(e.note.length, e.id).toBeGreaterThan(80); expect(e.legacy.length, e.id).toBeGreaterThan(80);
+    });
+    const s = makeScale(GREECE.scale);
+    expect(GREECE.scale.reduce((t, g) => t + g.share, 0)).toBeCloseTo(1);
+    GREECE.scale.forEach((g, i) => { if (i) expect(g.from).toBe(GREECE.scale[i - 1].to); });
+    for (const y of [-1600, -480, -330, -30, 1830]) expect(Math.abs(s.toYear(s.toX(y)) - y)).toBeLessThanOrEqual(1);
+  });
+  it('gives myths no year but two times and at least one stamp', () => {
+    for (const m of GREECE.myths) {
+      expect(m.year, m.id).toBeUndefined();
+      expect(m.setIn && m.firstTold, m.id).toBeTruthy();
+      expect(m.stamps.length, m.id).toBeGreaterThan(0);
+      expect(okLL(m.ll), m.id).toBe(true);
+    }
+  });
+  it('shows each city only while it matters, and knows who led', () => {
+    for (const c of GREECE.cities) { expect(c.from, c.id).toBeLessThan(c.to); expect(c.iso3, c.id).toMatch(/^[A-Z]{3}$/); expect(c.sym, c.id).toBeTruthy(); }
+    expect(rulersAt(GREECE.rulers, -480).map((r) => r.name)).toEqual(['Athens (democracy)', 'Sparta (two kings)']);
+    expect(rulersAt(GREECE.rulers, -330).map((r) => r.name)).toEqual(['Alexander the Great']);
   });
 });
 

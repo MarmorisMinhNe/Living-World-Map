@@ -11,7 +11,8 @@
  *
  * Run once: node scripts/build-history.mjs            (downloads Cliopatria into .cache/history the first time)
  *       or: node scripts/build-history.mjs <path to cliopatria.geojson>
- * The words, eras and events are not made here: they are hand-written in client/src/history/rome.js.
+ *  one only: node scripts/build-history.mjs --only greece
+ * The words, eras and events are not made here: they are hand-written in client/src/history/rome.js and greece.js.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,11 +42,36 @@ const EMPIRES = {
     /* after the West falls, the epilogue only needs a rough shape */
     detail: (row) => (row.FromYear > 476 ? 0.06 : 0.035),
   },
+  /* Greece was never one state: the "Greek world" (palaces, then city-states and colonies), then Alexander's
+     empire and the kingdoms his generals split it into, and at the very end independent Greece (1822). */
+  greece: {
+    rows: {
+      'Minoan civilization': { label: 'Minoan Crete' },
+      'Mycenaean Greece': { label: 'Mycenaean Greece' },
+      'Greek Dark Ages': { label: 'Greek world (Dark Age)' },
+      'Greek City-States': { label: 'Greek city-states and colonies' },
+      'Greek Colonies': { label: 'Greek city-states and colonies' },
+      'Macedonian Empire': { label: 'Kingdom of Macedon' },
+      'Kingdom of Lysimachus': { label: 'Kingdom of Lysimachus' },
+      'Antigonid Dynasty': { label: 'Antigonid Macedon' },
+      'Antigonid Macedonia': { label: 'Antigonid Macedon' },
+      'Ptolemaic Kingdom': { label: 'Ptolemaic Egypt' },
+      'Seleucid Empire': { label: 'Seleucid Empire' },
+      'Kingdom of Pergamon': { label: 'Kingdom of Pergamon' },
+      'Greco-Bactrian Kingdom': { label: 'Greco-Bactrian Kingdom' },
+      'Indo-Greeks': { label: 'Indo-Greek kingdoms' },
+      'First Hellenic Republic': { label: 'Independent Greece' },
+    },
+    from: -1600, to: 1830,
+    detail: (row) => (row.Area > 1e6 ? 0.05 : 0.02),
+    /* Cliopatria files Alexander's conquests of 331-324 BC under "Ptolemaic Kingdom"; on the site that is Alexander's empire */
+    relabel: (p) => ((p.Name === 'Macedonian Empire' && p.FromYear >= -337 && p.ToYear <= -302) || (p.Name === 'Ptolemaic Kingdom' && p.ToYear < -323) ? "Alexander's empire" : null),
+  },
 };
 
 async function cliopatria() {
   const arg = process.argv[2];
-  if (arg) return arg;
+  if (arg && !arg.startsWith('--')) return arg;
   fs.mkdirSync(cache, { recursive: true });
   const file = path.join(cache, 'cliopatria.geojson');
   if (fs.existsSync(file)) return file;
@@ -75,7 +101,10 @@ async function main() {
   const countries = modernCountries();
   fs.mkdirSync(outDir, { recursive: true });
 
+  /* node scripts/build-history.mjs [file] --only greece   builds one empire and leaves the others' files alone */
+  const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
   for (const [id, E] of Object.entries(EMPIRES)) {
+    if (only && id !== only) continue;
     const rows = all.filter((f) => f.properties.Type === 'POLITY' && E.rows[f.properties.Name] && f.properties.ToYear >= E.from && f.properties.FromYear <= E.to)
       .sort((a, b) => a.properties.FromYear - b.properties.FromYear);
     console.log(`${id}: ${rows.length} rows`);
@@ -90,7 +119,7 @@ async function main() {
          more than half the Earth is turned round, or the empire would be drawn as everything except itself */
       geometry.coordinates = geometry.coordinates.map((poly) => (geoArea({ type: 'Polygon', coordinates: poly }) > 2 * Math.PI ? poly.map((ring) => ring.slice().reverse()) : poly));
       const cover = coverShares(geometry, countries, 0.0005);
-      shapes.push({ name: E.rows[p.Name].label, side: E.rows[p.Name].side || null, from: p.FromYear, to: p.ToYear, area: Math.round(p.Area / 1000) * 1000, wiki: p.Wikipedia || null, cover, geometry });
+      shapes.push({ name: E.relabel?.(p) || E.rows[p.Name].label, side: E.rows[p.Name].side || null, from: p.FromYear, to: p.ToYear, area: Math.round(p.Area / 1000) * 1000, wiki: p.Wikipedia || null, cover, geometry });
       if (i % 20 === 0) console.log(`  ${i}/${rows.length}`);
     }
 

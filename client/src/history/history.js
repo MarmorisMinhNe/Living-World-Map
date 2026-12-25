@@ -3,10 +3,13 @@
  * cards you can read in order, and "Then and now": how much of today's countries the empire covered,
  * as honest ranges, with today's live population.
  *
- * Words and events: ./rome.js (hand-written). Borders: /history/rome-borders.json (scripts/build-history.mjs).
+ * Words and events: ./rome.js and ./greece.js (hand-written). Borders: /history/<empire>-borders.json
+ * (scripts/build-history.mjs). Greece adds city-state pins (`cities`) and a "Gods & heroes" myth layer (`myths`).
  */
 import { ROME } from './rome.js';
+import { GREECE } from './greece.js';
 import { BUST_CREDIT, caesarBust, laurelBranch, meander } from './roman-art.js';
+import { DAVID_CREDIT, davidHead, mythEmblem } from './greek-art.js';
 import { coverRanges, eraAt, fmtPeople, fmtShare, fmtSpan, fmtYear, makeScale, peopleRange, rough, rulersAt, snapshotAt } from './model.js';
 import * as d3 from 'd3';
 import { clamp, esc, flagHTML, num } from '../lib/util.js';
@@ -14,7 +17,7 @@ import { clamp, esc, flagHTML, num } from '../lib/util.js';
 export const EMPIRES = [
   { id: 'rome', name: 'Rome', years: '753 BC – 476 AD (East to 1453)', color: ROME.color, data: ROME },
   { id: 'persia', name: 'Achaemenid Persia', years: '550–330 BC', color: '#d9a62e', soon: true },
-  { id: 'greece', name: 'Ancient Greece and Alexander', years: '800–30 BC', color: '#2f8fd8', soon: true },
+  { id: 'greece', name: 'Ancient Greece and Alexander', years: '1600–30 BC (epilogue to 1830)', color: GREECE.color, data: GREECE },
   { id: 'france', name: 'French Empire', years: '1534–1962', color: '#3a55c9', soon: true },
   { id: 'britain', name: 'British Empire', years: '1583–1997', color: '#d23a5a', soon: true },
 ];
@@ -33,7 +36,17 @@ const VERDICT = {
   myth: { label: 'Popular myth', cls: 'myth' },
   true: { label: 'Really happened', cls: 'true' },
 };
-const kindOf = (ev) => KINDS[ev.aside ? 'aside' : ev.type] || KINDS.event;
+VERDICT.place = { label: 'Real place', cls: 'place' };
+KINDS.city = { label: 'City-state', glyph: '◉', color: '#e8eef4' };
+const kindOf = (ev) => KINDS[ev.kind === 'city' ? 'city' : ev.kind === 'myth' ? 'myth' : ev.aside ? 'aside' : ev.type] || KINDS.event;
+
+/* each empire's panel dress: header art, the branches around the year, and a picture credit */
+const ART = {
+  rome: { header: () => `${caesarBust()}${meander()}`, branch: laurelBranch, credit: BUST_CREDIT },
+  greece: { header: (item) => `${item?.kind === 'myth' ? mythEmblem(item.id) : davidHead()}${meander()}`, branch: laurelBranch, credit: DAVID_CREDIT },
+};
+/* the lines of an event's routes: `routes` (several) or `route` (one), as [[lat, lon], ...] */
+const routesOf = (ev) => ev?.routes || (ev?.route ? [ev.route] : []);
 const yearText = (ev) => ev.yearText || fmtYear(ev.year);
 
 /**
@@ -54,6 +67,12 @@ export function createHistory(hooks) {
   let picked = null;                                  // a modern country clicked while in History mode
   let hoverItem = null, hits = [];
   let showAll = false;                                // all countries in the Then and now list
+  let mythsOn = false;                                // Greece: the "Gods & heroes" pins
+  try { mythsOn = localStorage.getItem('wm:hmyths') === '1'; } catch { /* storage blocked */ }
+  const art = () => ART[E?.id] || null;
+  const eraCount = () => E.eras.filter((e) => e.id !== 'epilogue').length;
+  const allItems = () => [...E.events, ...(E.cities || []), ...(E.myths || [])];
+  const eraLabel = (e) => (e.id === 'epilogue' ? 'Epilogue' : `Era ${e.n} of ${eraCount()}`);
 
   /* ---------- the list under the History button ---------- */
   function renderList() {
@@ -77,6 +96,8 @@ export function createHistory(hooks) {
     if (!x) return;
     const wasOpen = !!E;
     E = x.data;
+    for (const c of E.cities || []) c.kind = 'city';
+    for (const m of E.myths || []) m.kind = 'myth';
     scale = makeScale(E.scale);
     active = null; picked = null; showAll = false;
     if (!wasOpen) hooks.onOpen();   // only once: it remembers how today's map looked, to restore it on close
@@ -125,7 +146,7 @@ export function createHistory(hooks) {
     const newEra = eraAt(E.eras, year);
     const eraChanged = newEra !== era;
     era = newEra;
-    if (active && active.era !== era.id) active = null;
+    if (active && !active.kind && active.era !== era.id) active = null;   // city and myth cards stay open
     const snap = snapshotAt(borders, year);
     if (snap !== shown) { fadeFrom = shown; shown = snap; fadeAt = performance.now(); }
     if (changed) {
@@ -140,9 +161,12 @@ export function createHistory(hooks) {
   /* ---------- the bar along the bottom: eras, event ticks, slider and the play button ---------- */
   function renderBar() {
     const pct = (y) => (scale.toX(y) / 10).toFixed(3);
+    bar.style.setProperty('--ec', E.color);
+    bar.dataset.theme = E.id;
     bar.innerHTML = `
       <div class="hb-l">
         <button class="mini icon" data-act="play" aria-label="Play through time"></button>
+        ${E.myths ? `<button class="mini hb-myths" data-act="myths" aria-pressed="${mythsOn}" title="Show the places of the Greek myths"><i></i>Gods &amp; heroes</button>` : ''}
       </div>
       <div class="hb-track">
         <div class="hb-eras">${E.eras.map((e, i) => `<button data-era="${e.id}" style="left:${pct(e.from)}%;width:${(pct(Math.min(e.to + 1, E.to)) - pct(e.from)).toFixed(3)}%" class="${i % 2 ? 'odd' : ''}${e.id === 'epilogue' ? ' epi' : ''}" title="${esc(e.title)} (${esc(fmtSpan(e.from, e.to))})"><span>${e.id === 'epilogue' ? 'Epilogue' : `${e.n}. ${esc(e.title)}`}</span></button>`).join('')}</div>
@@ -191,7 +215,9 @@ export function createHistory(hooks) {
     const input = bar.querySelector('input');
     if (!input) return;
     input.value = String(scale.toX(year));
-    bar.querySelector('.hb-year').innerHTML = `<b>${esc(fmtYear(year))}</b><small>${esc(era.id === 'epilogue' ? 'Epilogue' : `Era ${era.n} of 5`)}</small>`;
+    bar.querySelector('.hb-year').innerHTML = `<b>${esc(fmtYear(year))}</b><small>${esc(eraLabel(era))}</small>`;
+    const mb = bar.querySelector('[data-act=myths]');
+    if (mb) mb.setAttribute('aria-pressed', String(mythsOn));
     for (const b of bar.querySelectorAll('[data-era]')) b.classList.toggle('on', b.dataset.era === era.id);
     for (const t of bar.querySelectorAll('[data-ev]')) t.classList.toggle('on', t.dataset.ev === active?.id);
     const playBtn = bar.querySelector('[data-act=play]');
@@ -204,8 +230,16 @@ export function createHistory(hooks) {
     const act = b.dataset.act;
     if (b.dataset.era) { stopPlay(); goEra(b.dataset.era); }
     else if (act === 'play') togglePlay();
+    else if (act === 'myths') setMyths(!mythsOn);
     else if (act === 'close') close();
   });
+  function setMyths(on) {
+    mythsOn = on;
+    try { localStorage.setItem('wm:hmyths', on ? '1' : '0'); } catch { /* storage blocked */ }
+    if (!on && active?.kind === 'myth') backToEra();
+    renderBarYear();
+    globe.redraw();
+  }
 
   /* play: the whole bar in about 40 seconds */
   function togglePlay() {
@@ -232,21 +266,26 @@ export function createHistory(hooks) {
     renderBarYear();
   }
   function openEvent(id) {
-    const ev = E.events.find((x) => x.id === id);
+    const ev = allItems().find((x) => x.id === id);
     if (!ev) return;
     stopPlay();
     picked = null;
     active = ev;
-    setYear(ev.year, true);
+    if (ev.kind === 'myth' && !mythsOn) setMyths(true);
+    if (ev.kind) hooks.setHash(`empire:${E.id}@${year}:${ev.id}`);   // cities and myths keep the year
+    else setYear(ev.year, true);
     renderCard();
     renderBarYear();
-    if (ev.route) {
-      const lats = ev.route.map((p) => p[0]), lons = ev.route.map((p) => p[1]);
+    const pts = routesOf(ev).flat();
+    if (pts.length) {
+      const lats = pts.map((p) => p[0]), lons = pts.map((p) => p[1]);
       const span = Math.max(Math.max(...lats) - Math.min(...lats), (Math.max(...lons) - Math.min(...lons)) * 0.7);
       globe.flyToLL([(Math.max(...lats) + Math.min(...lats)) / 2, (Math.max(...lons) + Math.min(...lons)) / 2], clamp(60 / Math.max(span, 4), 1.6, 8), 1300);
-    } else globe.flyToLL(ev.ll, ev.aside ? 2.4 : 6, 1300);
+    } else globe.flyToLL(ev.ll, zoomFor(ev), 1300);
   }
-  function backToEra() { active = null; renderCard(); renderBarYear(); hooks.setHash(`empire:${E.id}@${year}`); fly(era.camera); }
+  /* how close to fly in: cities and myths are small places, so closer than an event */
+  const zoomFor = (ev) => (ev.aside ? 2.4 : ev.kind ? 26 : 6);
+  function backToEra() { active = null; if (!E) return; renderCard(); renderBarYear(); hooks.setHash(`empire:${E.id}@${year}`); fly(era.camera); }
 
   /* ---------- Then and now ---------- */
   function thenAndNow() {
@@ -303,13 +342,13 @@ export function createHistory(hooks) {
       <h2>${esc(title)}</h2>
       <div class="sub">${sub}</div>
       <button class="x" data-act="close" aria-label="Leave History mode" title="Back to today">×</button>
-      ${E.id === 'rome' ? `${caesarBust()}${meander()}` : ''}
+      ${art() ? art().header(active) : ''}
     </div>`;
   }
   function eraHTML() {
     const e = era;
     const evs = E.events.filter((x) => x.era === e.id).sort((a, b) => a.year - b.year);
-    return `${head(`<span class="edot" style="background:${E.color}"></span>History · ${esc(E.name)}`, e.title, `${e.id === 'epilogue' ? 'Epilogue' : `Era ${e.n} of 5`} · ${esc(fmtSpan(e.from, e.to))}`)}
+    return `${head(`<span class="edot" style="background:${E.color}"></span>History · ${esc(E.name)}`, e.title, `${esc(eraLabel(e))} · ${esc(fmtSpan(e.from, e.to))}`)}
       <div class="sec hc-now"></div>
       <div class="sec"><h3>The story</h3>${e.note ? paras(e.note) : placeholder(e.prompt)}</div>
       <div class="sec hc-tn"></div>
@@ -325,7 +364,42 @@ export function createHistory(hooks) {
     const p = E.eras[i - 1], n = E.eras[i + 1];
     return `<div class="sec hc-nav">${p ? `<button class="act" data-era="${p.id}">‹ ${esc(p.title)}</button>` : '<span></span>'}${n ? `<button class="act" data-era="${n.id}">${esc(n.title)} ›</button>` : ''}</div>`;
   }
+  /* a city-state pin's card */
+  function cityHTML(c) {
+    const rec = c.iso3 ? hooks.recOfKey(c.iso3) : null;
+    const cityFor = (yr) => (yr < c.from ? `from ${fmtYear(c.from)}` : yr > c.to ? `until ${fmtYear(c.to)}` : '');
+    const when = cityFor(year);
+    return `${head(`<span class="pdot city">◉</span>${c.sanctuary ? 'Sanctuary' : 'City-state'} · ${esc(E.name)}`, c.name, `${esc(c.greek)} · today ${esc(c.today)}`)}
+      <div class="sec"><div class="stats">
+        <div class="stat"><div class="k">Ruled by</div><div class="v sm">${esc(c.rule)}</div></div>
+        <div class="stat"><div class="k">On its coins</div><div class="v sm">${esc(c.coin)}</div></div>
+        <div class="stat wide"><div class="k">Famous for</div><div class="v sm">${esc(c.famous)}</div></div>
+        ${c.peopleThen ? `<div class="stat wide"><div class="k">People then</div><div class="v sm">${esc(c.peopleThen)}</div></div>` : ''}
+      </div>${when ? `<p class="note">On the map ${esc(when)}.</p>` : ''}</div>
+      <div class="sec"><h3>The story</h3>${paras(c.note)}</div>
+      ${rec && !rec.stub ? `<div class="sec"><h3>Today</h3><div class="tn-chips"><button data-iso="${esc(c.iso3)}">${flagHTML(rec)}<span>${esc(rec.name)}</span><em>open</em></button></div></div>` : ''}
+      ${notesHTML('city', c.id)}
+      <div class="sec hc-acts"><button class="act" data-act="era">‹ Back to ${esc(era.title)}</button><button class="act" data-act="fly">Fly there</button></div>
+      ${sources()}`;
+  }
+  /* a myth pin's card */
+  function mythHTML(m) {
+    const stamps = (m.stamps || []).map((st) => { const v = VERDICT[st.verdict]; return v ? `<div class="stamp ${v.cls}"><b>${esc(v.label)}</b><p>${esc(st.text)}</p></div>` : ''; }).join('');
+    return `${head(`<span class="pdot" style="background:${KINDS.myth.color}">${KINDS.myth.glyph}</span>Gods and heroes · Myth`, m.title, esc(m.where))}
+      <div class="sec"><div class="stats">
+        <div class="stat"><div class="k">Set in</div><div class="v sm">${esc(m.setIn)}</div></div>
+        <div class="stat"><div class="k">First told</div><div class="v sm">${esc(m.firstTold)}</div></div>
+      </div></div>
+      ${stamps ? `<div class="sec stamps">${stamps}</div>` : ''}
+      ${m.gods ? `<div class="sec"><h3>The twelve</h3><div class="fighters">${m.gods.map((g) => `<div><b>${esc(g.name)}</b><span>${esc(g.kit)}</span></div>`).join('')}</div></div>` : ''}
+      <div class="sec"><h3>The story</h3>${paras(m.note)}</div>
+      ${notesHTML('myth', m.id)}
+      <div class="sec hc-acts"><button class="act" data-act="era">‹ Back to ${esc(era.title)}</button><button class="act" data-act="fly">Fly there</button></div>
+      ${sources()}`;
+  }
   function eventHTML(ev) {
+    if (ev.kind === 'city') return cityHTML(ev);
+    if (ev.kind === 'myth') return mythHTML(ev);
     const k = kindOf(ev);
     const v = ev.myth && VERDICT[ev.myth.verdict];
     const list = E.events.filter((x) => x.era === ev.era).sort((a, b) => a.year - b.year);
@@ -348,7 +422,7 @@ export function createHistory(hooks) {
   function sources() {
     return `<div class="sec src"><details><summary>How do we know? Sources</summary>
       <p>Borders: <a href="https://github.com/Seshat-Global-History-Databank/cliopatria" target="_blank" rel="noopener">Cliopatria</a>, Seshat Global History Databank (CC BY 4.0). It is one careful version of history: ancient borders are often guesses, and today's coastlines are drawn instead of ancient ones.</p>
-      <p>Then and now: we measure how much of each of today's countries the border covers, then widen every share by ±${Math.round(era.margin * 100)}% for this era, because the border itself is uncertain. Today's population is live from the World Bank.</p>${E.id === 'rome' ? `<p>${BUST_CREDIT}</p>` : ''}</details></div>`;
+      <p>Then and now: we measure how much of each of today's countries the border covers, then widen every share by ±${Math.round(era.margin * 100)}% for this era, because the border itself is uncertain. Today's population is live from the World Bank.</p>${E.myths ? '<p>Myth places: where ancient writers set the stories. Many, like Odysseus\' route, are guesses that readers have argued about since ancient times.</p>' : ''}${art()?.credit ? `<p>${art().credit}</p>` : ''}</details></div>`;
   }
 
   /* the parts of the card that change with the year: the "now" box and Then and now */
@@ -362,15 +436,16 @@ export function createHistory(hooks) {
       const caps = E.capitals.filter((c) => c.from <= year && year <= c.to);
       const names = T.snap ? [...new Set(T.snap.shapes.map((i) => borders.shapes[i].name))] : [];
       now.classList.remove('loading');
-      now.innerHTML = `<div class="hc-year">${E.id === 'rome' ? laurelBranch() : ''}<span>${esc(fmtYear(year))}</span>${E.id === 'rome' ? laurelBranch(true) : ''}</div>
+      const br = art()?.branch;
+      now.innerHTML = `<div class="hc-year">${br ? br() : ''}<span>${esc(fmtYear(year))}</span>${br ? br(true) : ''}</div>
         <div class="stats">
-          <div class="stat"><div class="k">Ruled by</div><div class="v sm">${rulers.length ? rulers.map((r) => `${esc(r.name)}${r.side ? ` <em>(${r.side === 'west' ? 'West' : 'East'})</em>` : ''}`).join('<br>') : '–'}</div></div>
-          <div class="stat"><div class="k">Capital</div><div class="v sm">${caps.length ? caps.map((c) => `${esc(c.name)}${c.side ? ` <em>(${c.side === 'west' ? 'West' : 'East'})</em>` : ''}`).join('<br>') : '–'}</div></div>
+          <div class="stat"><div class="k">${esc(E.labels?.rulers || 'Ruled by')}</div><div class="v sm">${rulers.length ? rulers.map((r) => `${esc(r.name)}${r.side ? ` <em>(${r.side === 'west' ? 'West' : 'East'})</em>` : ''}`).join('<br>') : '–'}</div></div>
+          <div class="stat"><div class="k">${esc(E.labels?.capitals || 'Capital')}</div><div class="v sm">${caps.length ? caps.map((c) => `${esc(c.name)}${c.side ? ` <em>(${c.side === 'west' ? 'West' : 'East'})</em>` : ''}`).join('<br>') : '–'}</div></div>
           <div class="stat"><div class="k">Land</div><div class="v sm">${T.snap ? esc(areaText(T.snap.area, era.margin)) : T.loading ? 'Loading…' : '–'}</div></div>
           ${era.peopleThen ? `<div class="stat"><div class="k">People then</div><div class="v sm">about ${esc(fmtPeople(era.peopleThen[0]).replace(' million', ''))}–${esc(fmtPeople(era.peopleThen[1]))} <em>(historians disagree)</em></div></div>` : ''}
         </div>
         ${names.length ? `<div class="hc-names">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
-        ${T.gap ? `<p class="note">${year >= 1204 && year <= 1261 ? 'Crusaders hold Constantinople (1204–1261). The Roman successor states are not drawn.' : 'No border drawn for this year.'}</p>` : ''}`;
+        ${T.gap ? `<p class="note">${esc(E.gapNote ? E.gapNote(year) : year >= 1204 && year <= 1261 ? 'Crusaders hold Constantinople (1204–1261). The Roman successor states are not drawn.' : 'No border drawn for this year.')}</p>` : ''}`;
     }
     if (tn) tn.innerHTML = tnHTML(T);
   }
@@ -407,7 +482,7 @@ export function createHistory(hooks) {
     else if (b.dataset.ev) openEvent(b.dataset.ev);
     else if (b.dataset.era) goEra(b.dataset.era);
     else if (act === 'era') backToEra();
-    else if (act === 'fly' && active) globe.flyToLL(active.ll, active.aside ? 2.4 : 6, 1000);
+    else if (act === 'fly' && active) globe.flyToLL(active.ll, zoomFor(active), 1000);
     else if (act === 'place' && active?.place) { const id = active.place; close({ reset: false }); hooks.openPlace(id); }
     else if (act === 'more') { showAll = true; renderNow(); }
     else if (b.dataset.iso) { const rec = hooks.recOfKey(b.dataset.iso); if (rec && !rec.stub) { close({ reset: false }); hooks.openCountry(rec); } }
@@ -444,8 +519,8 @@ export function createHistory(hooks) {
     const r = coverRanges({ [key]: share }, era.margin, era.fixed || {})[0];
     const name = rec?.name || picked.properties.name;
     const text = r && r.high >= 0.03 && share > 0
-      ? `In <b>${esc(fmtYear(year))}</b>, ${r.low >= 0.95 ? 'all' : `about <b>${esc(fmtShare(r.low, r.high))}</b>`} of today's <b>${esc(name)}</b> was ${esc(E.name === 'Rome' ? 'Roman' : `part of ${E.name}`)}.`
-      : `In <b>${esc(fmtYear(year))}</b>, today's <b>${esc(name)}</b> was outside ${esc(E.name === 'Rome' ? 'Roman rule' : E.name)}.`;
+      ? `In <b>${esc(fmtYear(year))}</b>, ${r.low >= 0.95 ? 'all' : `about <b>${esc(fmtShare(r.low, r.high))}</b>`} of today's <b>${esc(name)}</b> was ${esc(E.labels?.inside || (E.name === 'Rome' ? 'Roman' : `part of ${E.name}`))}.`
+      : `In <b>${esc(fmtYear(year))}</b>, today's <b>${esc(name)}</b> was ${esc(E.labels?.outside || `outside ${E.name === 'Rome' ? 'Roman rule' : E.name}`)}.`;
     pickEl.innerHTML = `${rec && !rec.stub ? flagHTML(rec) : ''}<span>${text}</span>${rec && !rec.stub ? `<button data-act="open">Open ${esc(name)} today</button>` : ''}<button class="x" data-act="x" aria-label="Close">×</button>`;
     pickEl.hidden = false;
   }
@@ -461,17 +536,18 @@ export function createHistory(hooks) {
     const share = shown?.cover?.[key] || 0;
     const r = share ? coverRanges({ [key]: share }, era.margin, era.fixed || {})[0] : null;
     const name = f.rec?.name || f.properties.name;
-    hooks.tip(`<div class="row">${f.rec && !f.rec.stub ? flagHTML(f.rec) : ''}<div><b>${esc(name)}</b></div></div><div class="s">${r && r.high >= 0.03 ? `In ${esc(fmtYear(year))}: ${esc(fmtShare(r.low, r.high))} ${esc(E.name === 'Rome' ? 'Roman' : E.name)}` : `Outside the empire in ${esc(fmtYear(year))}`}</div><div class="go">Click for then and now</div>`, xy);
+    hooks.tip(`<div class="row">${f.rec && !f.rec.stub ? flagHTML(f.rec) : ''}<div><b>${esc(name)}</b></div></div><div class="s">${r && r.high >= 0.03 ? `In ${esc(fmtYear(year))}: ${esc(fmtShare(r.low, r.high))} ${esc(E.labels?.inside || (E.name === 'Rome' ? 'Roman' : E.name))}` : `${E.labels?.outside ? `In ${esc(fmtYear(year))}: ${esc(E.labels.outside)}` : `Outside the empire in ${esc(fmtYear(year))}`}`}</div><div class="go">Click for then and now</div>`, xy);
   }
 
   /* ---------- drawing on the globe ---------- */
   const sideColor = (side) => (side === 'east' ? E.east : side === 'west' ? E.west : E.color);
+  const colorOf = (s) => E.shapeColors?.[s.name] || sideColor(s.side);
   function drawSnap(env, snap, alpha) {
     if (!snap || alpha <= 0.01) return;
     const { ctx, path } = env;
     for (const i of snap.shapes) {
       const s = borders.shapes[i];
-      const col = sideColor(s.side);
+      const col = colorOf(s);
       ctx.beginPath(); path(s.geometry);
       ctx.globalAlpha = 0.5 * alpha; ctx.fillStyle = col; ctx.fill();
       /* a soft edge (wide faint strokes) says "approximately here", then a thin line */
@@ -494,21 +570,27 @@ export function createHistory(hooks) {
         ctx.beginPath(); path(picked);
         ctx.setLineDash([6, 4]); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.setLineDash([]);
       }
-      /* the active event's route: a dashed line that marches along */
-      if (active?.route) {
-        const line = { type: 'LineString', coordinates: active.route.map(([la, lo]) => [lo, la]) };
-        ctx.beginPath(); path(line);
-        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-        ctx.strokeStyle = 'rgba(16,26,34,0.55)'; ctx.lineWidth = 6; ctx.stroke();
-        ctx.setLineDash([10, 8]); ctx.lineDashOffset = reduce ? 0 : -(performance.now() / 40) % 18;
-        ctx.strokeStyle = '#ffd25c'; ctx.lineWidth = 3; ctx.stroke();
-        ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineCap = 'butt';
+      /* the active event's routes: dashed lines that march along (myth routes are dotted: they are guesses) */
+      for (const r of routesOf(active)) drawRoute(env, r, active.kind === 'myth' ? '#f1d488' : '#ffd25c', active.kind === 'myth');
+      /* a march that grows as the slider moves (Alexander): the part done by this year, and a dot where he is */
+      for (const ev of E.events) {
+        if (!ev.grow || ev === active || ev.era !== era.id || year < ev.grow[0] || year > ev.grow[1]) continue;
+        const r = routesOf(ev)[0];
+        const f = (year - ev.grow[0]) / (ev.grow[1] - ev.grow[0] || 1);
+        const n = Math.max(2, Math.round(1 + f * (r.length - 1)));
+        drawRoute(env, r.slice(0, n), '#ffd25c', false);
+        const [la, lo] = r[n - 1];
+        if (env.facing([lo, la])) {
+          const [x, y] = env.projection([lo, la]);
+          ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fillStyle = '#ffd25c'; ctx.fill(); ctx.strokeStyle = '#3a2400'; ctx.lineWidth = 1.5; ctx.stroke();
+        }
       }
     },
     over(env) {
       if (!E) return;
       const { ctx, projection, facing, W, H, cx, cy, r } = env;
       hits = [];
+      drawPins(env);
       /* the part of the screen not under the card and the bar */
       const view = W > 760 ? { x0: 0, y0: 0, x1: W - 440, y1: H - 100 } : { x0: 0, y0: 90, x1: W, y1: H - Math.min(H * 0.46, 520) - 160 };
       /* event markers of this era (the open one is bigger, with its name) */
@@ -560,8 +642,8 @@ export function createHistory(hooks) {
         }
         hits.push({ ev, x, y, r: rr + 5 });
       }
-      /* capitals of this year: a small gold star */
-      for (const c of E.capitals) {
+      /* capitals of this year: a small gold star (Greece shows its cities as coin pins instead) */
+      for (const c of E.cities ? [] : E.capitals) {
         if (c.from > year || year > c.to) continue;
         const ll = [c.ll[1], c.ll[0]];
         if (!facing(ll)) continue;
@@ -585,18 +667,68 @@ export function createHistory(hooks) {
     hover(h, xy) {
       if ((h?.ev || null) !== (hoverItem?.ev || null)) { hoverItem = h; globe.redraw(); }
       if (h) {
-        const k = kindOf(h.ev);
-        hooks.tip(`<div class="row"><span class="pdot" style="background:${k.color}">${esc(k.glyph)}</span><div><b>${esc(h.ev.title)}</b></div></div><div class="s">${esc(yearText(h.ev))} · ${esc(h.ev.where)}</div><div class="go">Click for the story</div>`, xy);
+        const k = kindOf(h.ev), it = h.ev;
+        const sub = it.kind === 'city' ? `${it.sanctuary ? 'Sanctuary' : 'City-state'} · today ${it.today}` : it.kind === 'myth' ? `Myth · ${it.where}` : `${yearText(it)} · ${it.where}`;
+        hooks.tip(`<div class="row"><span class="pdot${it.kind === 'city' ? ' city' : ''}" style="background:${k.color}">${esc(it.sym || k.glyph)}</span><div><b>${esc(it.title || it.name)}</b></div></div><div class="s">${esc(sub)}</div><div class="go">Click for the story</div>`, xy);
       }
     },
     click(h) { stopPlay(); openEvent(h.ev.id); },
     busy() {
       if (!E) return false;
       if (!reduce && performance.now() - fadeAt < FADE + 30) return true;
-      if (active?.route && !reduce) return true;
+      if (routesOf(active).length && !reduce) return true;
       return !reduce && E.events.some((ev) => ev.aside && ev.era === era.id);
     },
   };
+  function drawRoute(env, pts, color, dotted) {
+    const { ctx, path } = env;
+    ctx.beginPath(); path({ type: 'LineString', coordinates: pts.map(([la, lo]) => [lo, la]) });
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(16,26,34,0.55)'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.setLineDash(dotted ? [2, 8] : [10, 8]); ctx.lineDashOffset = reduce ? 0 : -(performance.now() / 40) % (dotted ? 10 : 18);
+    ctx.strokeStyle = color; ctx.lineWidth = dotted ? 3.5 : 3; ctx.stroke();
+    ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineCap = 'butt';
+  }
+  /* Greece: city-state coins (with the Peloponnesian War sides as ring colours) and, if switched on, gold myth stars */
+  const SIDE = { athens: '#3d8be0', sparta: '#d64a3a' };
+  function drawPins(env) {
+    const { ctx, projection, facing, W, H } = env;
+    const view = W > 760 ? { x0: 0, y0: 0, x1: W - 440, y1: H - 100 } : { x0: 0, y0: 90, x1: W, y1: H - Math.min(H * 0.46, 520) - 160 };
+    const at = (ll) => { const p = [ll[1], ll[0]]; if (!facing(p)) return null; const [x, y] = projection(p); return x >= view.x0 && x <= view.x1 && y >= view.y0 && y <= view.y1 ? [x, y] : null; };
+    const war = year >= -431 && year <= -404;
+    const names = env.scale >= 3;
+    const pinBoxes = [];
+    for (const c of E.cities || []) {
+      if (year < c.from || year > c.to) continue;
+      const p = at(c.ll); if (!p) continue;
+      const [x, y] = p, on = c === active, hov = c === hoverItem?.ev, rr = on ? 13 : hov ? 12 : 10.5;
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 5;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fillStyle = '#eef2f6'; ctx.fill(); ctx.restore();
+      ctx.lineWidth = on ? 3 : 2.2; ctx.strokeStyle = (war && SIDE[c.side]) || (c.sanctuary ? '#c9a227' : '#8fa3b6');
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#26323f'; ctx.font = `700 ${Math.round(rr * 1.05)}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",Inter,sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c.sym, x, y + 1); ctx.textBaseline = 'alphabetic';
+      if (on || hov || names) {
+        ctx.font = `700 ${on ? 14 : 12.5}px Inter, sans-serif`;
+        const bx = { x0: x - rr, y0: y - 10, x1: x + rr + 8 + ctx.measureText(c.name).width, y1: y + 10 };
+        if (on || hov || !pinBoxes.some((o) => bx.x0 < o.x1 && o.x0 < bx.x1 && bx.y0 < o.y1 && o.y0 < bx.y1)) { label(ctx, c.name, x + rr + 5, y + 4.5, on ? 14 : 12.5); pinBoxes.push(bx); }
+      }
+      hits.push({ ev: c, x, y, r: rr + 4 });
+    }
+    if (!mythsOn) return;
+    for (const m of E.myths || []) {
+      const p = at(m.ll); if (!p) continue;
+      let [x, y] = p;
+      for (let tries = 0; tries < 6 && hits.some((h) => Math.hypot(h.x - x, h.y - y) < 18); tries++) { const a = Math.PI / 4 + tries * 1.1; x = p[0] + Math.cos(a) * 21; y = p[1] + Math.sin(a) * 21; }
+      const on = m === active, hov = m === hoverItem?.ev, k = (on ? 1.35 : hov ? 1.2 : 1) * clamp(env.scale / 4, 0.6, 1);
+      ctx.beginPath(); ctx.arc(x, y, 13 * k, 0, Math.PI * 2); ctx.fillStyle = 'rgba(232,195,90,0.22)'; ctx.fill();
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, kk = (i % 2 ? 3.8 : 9) * k; ctx.lineTo(x + Math.cos(a) * kk, y + Math.sin(a) * kk); }
+      ctx.closePath(); ctx.fillStyle = '#f1d488'; ctx.fill(); ctx.strokeStyle = '#6b4c0c'; ctx.lineWidth = 1; ctx.stroke();
+      if (on || hov) { ctx.font = `700 ${on ? 14 : 12.5}px Cinzel, serif`; ctx.textAlign = 'left'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(8,24,36,0.88)'; ctx.strokeText(m.title, x + 13 * k, y + 4.5); ctx.fillStyle = '#f6e3a8'; ctx.fillText(m.title, x + 13 * k, y + 4.5); }
+      hits.push({ ev: m, x, y, r: 13 * k });
+    }
+  }
   function label(ctx, text, x, y, size) {
     ctx.font = `700 ${size}px Inter, sans-serif`; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
     ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(8,24,36,0.88)'; ctx.strokeText(text, x, y);
