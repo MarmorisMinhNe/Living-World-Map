@@ -13,6 +13,7 @@ import { saved } from './lib/saved.js';
 import SHAPE_REGIONS from './data/shape-regions.json';
 import { colorForValue, globeFill, COMPARE, legendFor, MEASURES, NO_DATA, REGIONS, regionColor } from './lib/theme.js';
 import { $, clamp, esc, flagFallback, flagHTML, fmtBig, num } from './lib/util.js';
+import { getSpeed, onSpeed, speedMenu } from './lib/speed.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -196,6 +197,10 @@ function renderTimeline() {
   yearIn.disabled = !ok; playBtn.disabled = !ok;
   if (ok) { yearIn.min = h.d.from; yearIn.max = h.d.to + 1; yearIn.value = year ?? h.d.to + 1; }
   yearOut.textContent = !h || h.s === 'loading' ? 'Loading years…' : h.s === 'err' ? 'History unavailable' : !ok ? 'No history saved yet' : year == null ? 'Latest' : String(year);
+  /* only when it changes: replacing the icon on every step can lose a click on Pause */
+  const icon = playTimer ? 'pause' : 'play';
+  if (playBtn.dataset.icon === icon) return;
+  playBtn.dataset.icon = icon;
   playBtn.innerHTML = playTimer ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
   playBtn.setAttribute('aria-label', playTimer ? 'Pause' : 'Play the years');
 }
@@ -211,12 +216,19 @@ playBtn.addEventListener('click', () => {
   const h = statHist.get(MEASURES[measure].key)?.d;
   if (!h) return;
   setYear(year == null || year >= h.to ? h.from : year + 1);
-  playTimer = setInterval(() => {
-    if (year == null || year >= h.to) { stopPlay(); setYear(null); return; }
-    setYear(year + 1);
-  }, reduce ? 1200 : 650);
+  runPlay();
   renderTimeline();
 });
+function runPlay() {
+  clearInterval(playTimer);
+  playTimer = setInterval(() => {
+    const h = statHist.get(MEASURES[measure].key)?.d;
+    if (!h || year == null || year >= h.to) { stopPlay(); setYear(null); return; }
+    setYear(year + 1);
+  }, (reduce ? 1200 : 650) / getSpeed());
+}
+playBtn.insertAdjacentHTML('afterend', speedMenu());
+onSpeed(() => { if (playTimer) runPlay(); });
 
 colorBy.addEventListener('change', () => {
   stopPlay();

@@ -21,6 +21,7 @@ import { coverRanges, eraAt, fmtPeople, fmtShare, fmtSpan as spanBCAD, fmtYear a
 import * as d3 from 'd3';
 import { feature } from 'topojson-client';
 import { clamp, esc, flagHTML, flagSrc, num } from '../lib/util.js';
+import { getSpeed, speedMenu } from '../lib/speed.js';
 
 export const EMPIRES = [
   { id: 'rome', name: 'Rome', years: '753 BC – 476 AD (East to 1453)', color: ROME.color, data: ROME },
@@ -169,6 +170,10 @@ export function createHistory(hooks) {
   const camOf = (e) => (innerWidth <= 760 && e.phoneCamera) || e.camera;
   function fly(cam) { if (cam) globe.flyToLL(cam.ll, cam.z, 1300); }
 
+  /* The address bar holds a link to this year. Not while playing: 20 changes a second make the browser flicker the
+     mouse cursor (and Chrome warns about too many). stopPlay writes the year it ended on. */
+  const saveLink = () => { if (!playTimer) hooks.setHash(`empire:${E.id}@${year}${active ? `:${active.id}` : ''}`); };
+
   /* ---------- the year ---------- */
   function setYear(y, force = false) {
     y = clamp(Math.round(y), E.from, E.to);
@@ -182,7 +187,7 @@ export function createHistory(hooks) {
     if (snap !== shown) { fadeFrom = shown; shown = snap; fadeAt = performance.now(); }
     updateClans();
     if (changed) {
-      hooks.setHash(`empire:${E.id}@${year}${active ? `:${active.id}` : ''}`);
+      saveLink();
       renderBarYear();
       renderLegend();
       if (eraChanged || force) renderCard(); else renderNow();
@@ -199,6 +204,7 @@ export function createHistory(hooks) {
     bar.innerHTML = `
       <div class="hb-l">
         <button class="mini icon" data-act="play" aria-label="Play through time"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+        ${speedMenu()}
         ${E.myths ? `<button class="mini hb-myths" data-act="myths" aria-pressed="${mythsOn}" title="Show the places of the Greek myths"><i></i>Gods &amp; heroes</button>` : ''}
         ${E.flags ? `<button class="mini hb-myths" data-act="flags" aria-pressed="${flagsOn}" title="Show each country's flag from the year it left the empire"><i></i>Independence flags</button>` : ''}
         ${E.clans ? `<button class="mini hb-myths" data-act="clans" aria-pressed="${clansOn}" title="Show which clan held each province, ${E.clans.from}–${E.clans.to}"><i></i>${esc(E.clans.title)}</button>` : ''}
@@ -360,21 +366,24 @@ export function createHistory(hooks) {
     if (inCard) inCard.innerHTML = rows;
   }
 
-  /* play: the whole bar in about 40 seconds */
+  /* play: at 1× one step every 50 ms. Slower speeds skip ticks, faster ones take several steps in one tick */
   function togglePlay() {
     if (playTimer) { stopPlay(); return; }
     active = null;
     if (year >= E.to) setYear(E.from);
+    let due = 0;
     playTimer = setInterval(() => {
-      const x = scale.toX(year) + (reduce ? 4 : 1.25);
-      if (x >= 1000) { setYear(E.to); stopPlay(); return; }
-      let y = scale.toYear(x);
-      if (y <= year) y = year + 1;
-      setYear(y);
+      let y = year;
+      for (due += getSpeed(); due >= 1; due--) {
+        const x = scale.toX(y) + (reduce ? 4 : 1.25);
+        if (x >= 1000) { setYear(E.to); stopPlay(); return; }
+        y = Math.max(scale.toYear(x), y + 1);
+      }
+      if (y !== year) setYear(y);
     }, reduce ? 200 : 50);
     renderBarYear();
   }
-  function stopPlay() { if (!playTimer) return; clearInterval(playTimer); playTimer = null; if (E) renderBarYear(); }
+  function stopPlay() { if (!playTimer) return; clearInterval(playTimer); playTimer = null; if (E) { saveLink(); renderBarYear(); } }
 
   function goEra(id) {
     const e = E.eras.find((x) => x.id === id);

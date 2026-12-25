@@ -17,8 +17,12 @@
 .top.folded #fold svg{transform:rotate(180deg)}
 
 /* ---------- time slider ---------- */
-.timeline{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-top:2px}
+.timeline{grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:center;margin-top:2px}
 #play svg{fill:currentColor;stroke:none}
+/* how fast the play buttons run (here and on the History bar) */
+.speed{font:600 12.5px Inter,sans-serif;color:var(--ink);background:#0b2a3d;border:1px solid var(--line);border-radius:10px;padding:5px 4px;cursor:pointer;flex:none}
+.speed:hover{border-color:var(--sun)}
+.speed:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
 #year{width:100%;accent-color:var(--sun);cursor:pointer}
 #year:disabled{cursor:default}
 #yearOut{font:700 14px Archivo,sans-serif;font-variant-numeric:tabular-nums;min-width:52px;text-align:right;color:var(--ink)}
