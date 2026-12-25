@@ -146,13 +146,43 @@ export function createHistory(hooks) {
       </div>
       <div class="hb-track">
         <div class="hb-eras">${E.eras.map((e, i) => `<button data-era="${e.id}" style="left:${pct(e.from)}%;width:${(pct(Math.min(e.to + 1, E.to)) - pct(e.from)).toFixed(3)}%" class="${i % 2 ? 'odd' : ''}${e.id === 'epilogue' ? ' epi' : ''}" title="${esc(e.title)} (${esc(fmtSpan(e.from, e.to))})"><span>${e.id === 'epilogue' ? 'Epilogue' : `${e.n}. ${esc(e.title)}`}</span></button>`).join('')}</div>
-        <div class="hb-ticks">${E.events.map((ev) => `<i data-ev="${ev.id}" style="left:${pct(ev.year)}%;--tc:${kindOf(ev).color}" title="${esc(ev.title)}, ${esc(yearText(ev))}"></i>`).join('')}</div>
+        <div class="hb-ticks">${E.events.map((ev) => `<button data-ev="${ev.id}" style="left:${pct(ev.year)}%;--tc:${kindOf(ev).color}" aria-label="${esc(ev.title)}, ${esc(yearText(ev))}"></button>`).join('')}<div class="hb-tip" hidden></div></div>
         <input type="range" min="0" max="1000" step="1" aria-label="Year">
       </div>
       <div class="hb-r">
         <output class="hb-year"></output>
         <button class="mini icon hb-x" data-act="close" aria-label="Leave History mode" title="Back to today">×</button>
       </div>`;
+    const ticks = bar.querySelector('.hb-ticks'), tip = ticks.querySelector('.hb-tip');
+    /* ticks sit close together, so a tap or click anywhere on the strip picks the nearest event (within 18px) */
+    const nearest = (clientX) => {
+      let best = null, bd = 18;
+      for (const t of ticks.querySelectorAll('[data-ev]')) {
+        const r = t.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - clientX);
+        if (d < bd) { bd = d; best = t; }
+      }
+      return best;
+    };
+    ticks.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      const t = nearest(e.clientX);
+      for (const x of ticks.querySelectorAll('[data-ev].hover')) x.classList.toggle('hover', x === t);
+      if (!t) { tip.hidden = true; return; }
+      t.classList.add('hover');
+      const ev = E.events.find((x) => x.id === t.dataset.ev);
+      tip.innerHTML = `<b>${esc(ev.title)}</b> · ${esc(yearText(ev))}`;
+      tip.hidden = false;
+      tip.style.left = `${clamp(t.offsetLeft, tip.offsetWidth / 2, ticks.offsetWidth - tip.offsetWidth / 2)}px`;
+    });
+    ticks.addEventListener('pointerleave', () => { tip.hidden = true; for (const x of ticks.querySelectorAll('.hover')) x.classList.remove('hover'); });
+    ticks.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = e.detail === 0 ? e.target.closest('[data-ev]') : nearest(e.clientX);   // detail 0 = keyboard
+      if (!t) return;
+      tip.hidden = true;
+      stopPlay();
+      openEvent(t.dataset.ev);
+    });
     const input = bar.querySelector('input');
     input.addEventListener('input', () => { stopPlay(); setYear(scale.toYear(+input.value)); });
     renderBarYear();

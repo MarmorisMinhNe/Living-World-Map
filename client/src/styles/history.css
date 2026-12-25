@@ -87,7 +87,7 @@ body .top{width:min(620px,calc(100% - 32px))}
 /* the bar along the bottom */
 .histbar{position:absolute;z-index:6;left:calc(max(16px,env(safe-area-inset-left,0px)) + 56px);right:440px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:rgba(6,24,36,.92);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.35)}
 .histbar .hb-l,.histbar .hb-r{display:flex;align-items:center;gap:8px}
-.histbar .hb-track{position:relative;height:50px}
+.histbar .hb-track{position:relative;height:56px}
 .histbar .hb-eras{position:absolute;left:0;right:0;top:0;height:22px}
 .histbar .hb-eras button{position:absolute;top:0;height:22px;border:0;border-radius:5px;background:rgba(199,52,63,.32);color:#ffd9d4;font:600 11px Inter,sans-serif;cursor:pointer;overflow:hidden;padding:0 6px;text-align:left;white-space:nowrap;text-overflow:ellipsis;border-right:2px solid rgba(6,24,36,.92)}
 .histbar .hb-eras button.odd{background:rgba(199,52,63,.2)}
@@ -96,9 +96,14 @@ body .top{width:min(620px,calc(100% - 32px))}
 .histbar .hb-eras button.on{background:rgba(199,52,63,.7);color:#fff}
 .histbar .hb-eras button.epi.on{background:rgba(142,79,196,.75)}
 .histbar .hb-eras button:hover{filter:brightness(1.25)}
-.histbar .hb-ticks{position:absolute;left:0;right:0;top:25px;height:8px;pointer-events:none}
-.histbar .hb-ticks i{position:absolute;top:0;width:3px;height:8px;margin-left:-1.5px;border-radius:2px;background:var(--tc);opacity:.85}
-.histbar .hb-ticks i.on{height:12px;top:-2px;width:5px;margin-left:-2.5px;opacity:1;box-shadow:0 0 0 1.5px #fff}
+.histbar .hb-ticks{position:absolute;left:0;right:0;top:23px;height:16px;cursor:pointer;touch-action:manipulation}
+.histbar .hb-ticks button{position:absolute;top:0;width:12px;height:16px;margin-left:-6px;padding:0;border:0;background:none;cursor:pointer}
+.histbar .hb-ticks button::before{content:'';position:absolute;left:4.5px;top:4px;width:3px;height:8px;border-radius:2px;background:var(--tc);opacity:.85;transition:transform .12s}
+.histbar .hb-ticks button.hover::before{opacity:1;transform:scaleY(1.5) scaleX(1.4)}
+.histbar .hb-ticks button.on::before{left:3.5px;top:2px;width:5px;height:12px;opacity:1;box-shadow:0 0 0 1.5px #fff}
+.histbar .hb-ticks button:focus-visible{outline:2px solid var(--sun);outline-offset:1px;border-radius:3px}
+.histbar .hb-tip{position:absolute;bottom:calc(100% + 30px);transform:translateX(-50%);white-space:nowrap;pointer-events:none;background:#fff8ec;color:#2a1a10;font:500 12px Inter,sans-serif;padding:5px 9px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.histbar .hb-tip b{font-weight:700}
 .histbar input[type=range]{position:absolute;left:0;right:0;bottom:0;width:100%;margin:0;accent-color:var(--sun);cursor:pointer}
 .histbar .hb-year{display:flex;flex-direction:column;align-items:flex-end;min-width:86px;line-height:1.1}
 .histbar .hb-year b{font:800 20px Archivo,sans-serif;font-stretch:112%;color:#fff3e4;white-space:nowrap}
