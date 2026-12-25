@@ -4,6 +4,7 @@ import { ROME } from '../client/src/history/rome.js';
 import { GREECE } from '../client/src/history/greece.js';
 import { BRITAIN } from '../client/src/history/britain.js';
 import { JAPAN } from '../client/src/history/japan.js';
+import { SENGOKU } from '../client/src/history/sengoku.js';
 import fs from 'node:fs';
 import { areaOf, coverShares, simplifyRing, toEqualArea } from '../scripts/history-geo.mjs';
 
@@ -203,6 +204,22 @@ describe('Japan data', () => {
     for (const s of borders.shapes) { expect(JAPAN.shapeColors[s.name], s.name).toBeTruthy(); expect(JAPAN.legend.some((l) => l.name === s.name), s.name).toBe(true); }
     expect(JAPAN.events.find((e) => e.id === JAPAN.doors.event).year).toBe(JAPAN.doors.from);
     expect(JAPAN.doors.list.every((d) => okLL(d.ll) && okLL(d.out))).toBe(true);
+  });
+  it('names a holder for every province in the Warring States, in order', () => {
+    const topo = JSON.parse(fs.readFileSync(new URL('../client/public/history/japan-clans.json', import.meta.url), 'utf8'));
+    const names = topo.objects.provinces.geometries.map((g) => g.properties.prov);
+    expect([...names].sort()).toEqual(Object.keys(SENGOKU.land).sort());
+    for (const [name, list] of Object.entries(SENGOKU.land)) {
+      list.forEach(([from, id], i) => {
+        expect(from >= SENGOKU.from && from <= SENGOKU.to, name).toBe(true);
+        expect(id === '' || !!SENGOKU.clans[id], `${name}: ${id}`).toBe(true);
+        if (i) expect(from, name).toBeGreaterThan(list[i - 1][0]);
+      });
+    }
+    const era = JAPAN.eras.find((e) => e.id === SENGOKU.era);
+    expect([era.from, era.to]).toEqual([SENGOKU.from, SENGOKU.to]);
+    expect(SENGOKU.holder('Owari', 1560)).toBe('oda'); expect(SENGOKU.holder('Kai', 1575)).toBe('takeda');
+    expect(SENGOKU.holder('Kai', 1582)).toBe('oda'); expect(new Set(names.map((n) => SENGOKU.holder(n, 1595)))).toEqual(new Set(['unified']));
   });
   it('fixes the known mistakes in the border data', () => {
     expect(share(1940, '410')).toBeGreaterThan(0.9); expect(share(1909, '410')).toBe(0);   // Korea is its own colony from 1910

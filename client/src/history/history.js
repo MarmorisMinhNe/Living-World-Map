@@ -6,7 +6,8 @@
  * Words and events: ./rome.js, ./greece.js, ./britain.js and ./japan.js (hand-written). Borders: /history/<empire>-borders.json
  * (scripts/build-history.mjs). Greece adds city-state pins (`cities`) and a "Gods & heroes" myth layer (`myths`).
  * Britain adds a colour legend (`legend`) and "Independence flags" (`flags`) that go up as countries leave.
- * Japan adds "the closed country" (`doors`): the globe goes dark except for Japan and its four trading gates.
+ * Japan adds "the closed country" (`doors`): in those years the globe goes dark by itself, except for Japan and its four
+ * trading gates. It also has "Warring States" (`clans`): a switch that colours each province by the clan that held it.
  */
 import { ROME } from './rome.js';
 import { GREECE } from './greece.js';
@@ -18,6 +19,7 @@ import { STAMP_CREDIT, pennyBlack, perforation } from './british-art.js';
 import { WAVE_CREDIT, greatWave, seal } from './japanese-art.js';
 import { coverRanges, eraAt, fmtPeople, fmtShare, fmtSpan as spanBCAD, fmtYear as yearBCAD, makeScale, peopleRange, rough, rulersAt, snapshotAt } from './model.js';
 import * as d3 from 'd3';
+import { feature } from 'topojson-client';
 import { clamp, esc, flagHTML, flagSrc, num } from '../lib/util.js';
 
 export const EMPIRES = [
@@ -84,8 +86,10 @@ export function createHistory(hooks) {
   try { mythsOn = localStorage.getItem('wm:hmyths') === '1'; } catch { /* storage blocked */ }
   let flagsOn = true;                                 // Britain: the "Independence flags"
   try { flagsOn = localStorage.getItem('wm:hflags') !== '0'; } catch { /* storage blocked */ }
-  let doorsOn = true;                                 // Japan: "the closed country"
-  try { doorsOn = localStorage.getItem('wm:hdoors') !== '0'; } catch { /* storage blocked */ }
+  let clansOn = true;                                 // Japan: the clans' lands in the "Warring States"
+  try { clansOn = localStorage.getItem('wm:hclans') !== '0'; } catch { /* storage blocked */ }
+  let proj = null;                                    // the globe's projection, to find the province under the pointer
+  let provinces = null;                               // their shapes, loaded the first time they are needed
   let dark = 0, darkAt = 0;                           // how dark the world is now (0 to 1), and when it was last worked out
   /* years as text: "117 AD", or just "1920" for an empire whose years are all AD (plainYears) */
   const fmtYear = (y) => (E?.plainYears ? String(y) : yearBCAD(y));
@@ -135,7 +139,8 @@ export function createHistory(hooks) {
     renderLegend();
     renderCard();
     globe.setOverlay(layer);
-    if (eventId) openEvent(eventId); else fly(at == null ? startEra.camera : era.camera);
+    loadClans();
+    if (eventId) openEvent(eventId); else fly(camOf(at == null ? startEra : era));
     if (!borders || borders.empire !== id) {
       card.querySelector('.hc-now')?.classList.add('loading');
       try {
@@ -161,6 +166,7 @@ export function createHistory(hooks) {
     hooks.onClose(reset);
   }
 
+  const camOf = (e) => (innerWidth <= 760 && e.phoneCamera) || e.camera;
   function fly(cam) { if (cam) globe.flyToLL(cam.ll, cam.z, 1300); }
 
   /* ---------- the year ---------- */
@@ -174,6 +180,7 @@ export function createHistory(hooks) {
     if (active && !active.kind && active.era !== era.id) active = null;   // city and myth cards stay open
     const snap = snapshotAt(borders, year);
     if (snap !== shown) { fadeFrom = shown; shown = snap; fadeAt = performance.now(); }
+    updateClans();
     if (changed) {
       hooks.setHash(`empire:${E.id}@${year}${active ? `:${active.id}` : ''}`);
       renderBarYear();
@@ -194,10 +201,10 @@ export function createHistory(hooks) {
         <button class="mini icon" data-act="play" aria-label="Play through time"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
         ${E.myths ? `<button class="mini hb-myths" data-act="myths" aria-pressed="${mythsOn}" title="Show the places of the Greek myths"><i></i>Gods &amp; heroes</button>` : ''}
         ${E.flags ? `<button class="mini hb-myths" data-act="flags" aria-pressed="${flagsOn}" title="Show each country's flag from the year it left the empire"><i></i>Independence flags</button>` : ''}
-        ${E.doors ? `<button class="mini hb-myths" data-act="doors" aria-pressed="${doorsOn}" title="Darken the world while Japan was closed, ${E.doors.from}–${E.doors.to}"><i></i>Closed country</button>` : ''}
+        ${E.clans ? `<button class="mini hb-myths" data-act="clans" aria-pressed="${clansOn}" title="Show which clan held each province, ${E.clans.from}–${E.clans.to}"><i></i>${esc(E.clans.title)}</button>` : ''}
       </div>
       <div class="hb-track">
-        <div class="hb-eras">${E.eras.map((e, i) => `<button data-era="${e.id}" style="left:${pct(e.from)}%;width:${(pct(Math.min(e.to + 1, E.to)) - pct(e.from)).toFixed(3)}%" class="${i % 2 ? 'odd' : ''}${e.id === 'epilogue' ? ' epi' : ''}" title="${esc(e.title)} (${esc(fmtSpan(e.from, e.to))})"><span>${e.id === 'epilogue' ? 'Epilogue' : `${e.n}. ${esc(e.title)}`}</span></button>`).join('')}</div>
+        <div class="hb-eras">${E.eras.map((e, i) => `<button data-era="${e.id}" style="left:${pct(e.from)}%;width:${(pct(Math.min(e.to + 1, E.to)) - pct(e.from)).toFixed(3)}%" class="${i % 2 ? 'odd' : ''}${e.id === 'epilogue' ? ' epi' : ''}" title="${esc(e.title)} (${esc(fmtSpan(e.from, e.to))})"><span>${e.id === 'epilogue' ? 'Epilogue' : pct(e.to) - pct(e.from) < 7 && E.clans ? e.n : `${e.n}. ${esc(e.title)}`}</span></button>`).join('')}</div>
         <div class="hb-ticks">${E.events.map((ev) => `<button data-ev="${ev.id}" style="left:${pct(ev.year)}%;--tc:${kindOf(ev).color}" aria-label="${esc(ev.title)}, ${esc(yearText(ev))}"></button>`).join('')}<div class="hb-tip" hidden></div></div>
         <input type="range" min="0" max="1000" step="1" aria-label="Year">
       </div>
@@ -247,7 +254,7 @@ export function createHistory(hooks) {
     const mb = bar.querySelector('[data-act=myths]');
     if (mb) mb.setAttribute('aria-pressed', String(mythsOn));
     bar.querySelector('[data-act=flags]')?.setAttribute('aria-pressed', String(flagsOn));
-    bar.querySelector('[data-act=doors]')?.setAttribute('aria-pressed', String(doorsOn));
+    bar.querySelector('[data-act=clans]')?.setAttribute('aria-pressed', String(clansOn));
     for (const b of bar.querySelectorAll('[data-era]')) b.classList.toggle('on', b.dataset.era === era.id);
     for (const t of bar.querySelectorAll('[data-ev]')) t.classList.toggle('on', t.dataset.ev === active?.id);
     /* the button holds both icons and only a class changes, so the element under the pointer never changes
@@ -264,7 +271,7 @@ export function createHistory(hooks) {
     else if (act === 'play') togglePlay();
     else if (act === 'myths') setMyths(!mythsOn);
     else if (act === 'flags') setFlags(!flagsOn);
-    else if (act === 'doors') setDoors(!doorsOn);
+    else if (act === 'clans') setClans(!clansOn);
     else if (act === 'close') close();
   });
   function setMyths(on) {
@@ -284,22 +291,62 @@ export function createHistory(hooks) {
     globe.redraw();
   }
 
-  function setDoors(on) {
-    doorsOn = on;
-    try { localStorage.setItem('wm:hdoors', on ? '1' : '0'); } catch { /* storage blocked */ }
+  /** Is the country closed this year? */
+  const closedNow = () => !!E?.doors && year >= E.doors.from && year < E.doors.to;
+
+  /* ---------- Japan: which clan held which province ---------- */
+  const inClanYears = () => !!E?.clans && year >= E.clans.from && year <= E.clans.to;
+  const clansNow = () => clansOn && inClanYears() && !!provinces;
+  const clanOf = (id) => E.clans.clans[id] || E.clans.small;
+  async function loadClans() {
+    const def = E?.clans;
+    if (!def || provinces) return;
+    try {
+      const r = await fetch(def.file);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const topo = await r.json();
+      provinces = feature(topo, topo.objects.provinces).features.map((f) => ({ name: f.properties.prov, f, c: d3.geoCentroid(f), area: d3.geoArea(f), id: null, was: null, at: 0 }));
+      updateClans();
+      renderLegend();
+      globe.redraw();
+    } catch { /* the switch then changes nothing, and Japan keeps its one colour */ }
+  }
+  /** Work out who holds each province this year. One that changes hands fades to its new colour. */
+  function updateClans() {
+    if (!provinces || !inClanYears()) return;
+    const now = performance.now();
+    for (const p of provinces) {
+      const id = E.clans.holder(p.name, year);
+      if (id === p.id) continue;
+      p.was = p.id; p.id = id; p.at = now;
+    }
+  }
+  function setClans(on) {
+    clansOn = on;
+    try { localStorage.setItem('wm:hclans', on ? '1' : '0'); } catch { /* storage blocked */ }
+    /* switched on in another time: go to the years it is about */
+    if (on && !inClanYears()) goEra(E.clans.era);
+    hooks.tip(null);
     renderBarYear();
     renderLegend();
     globe.redraw();
   }
-  /** Is the country closed this year (and the switch on)? */
-  const closedNow = () => !!E?.doors && doorsOn && year >= E.doors.from && year < E.doors.to;
 
   /* ---------- what the colours mean ---------- */
   /** Rows for the kinds of land on the map this year, plus the flags once the first one is up. */
   function legendRows() {
     const here = new Set(shown ? shown.shapes.map((i) => borders.shapes[i].name) : []);
-    const rows = E.legend.filter((l) => here.has(l.name)).map((l) => `<li><i style="background:${E.shapeColors[l.name]}"></i><span><b>${esc(l.name)}</b>${esc(l.text)}</span></li>`);
+    const clans = clansNow();
+    const rows = E.legend.filter((l) => here.has(l.name) && !(clans && l.name === E.clans.replaces)).map((l) => `<li><i style="background:${E.shapeColors[l.name]}"></i><span><b>${esc(l.name)}</b>${esc(l.text)}</span></li>`);
     const up = flagsOn && E.flags ? E.flags.filter((f) => f.year <= year).length : 0;
+    if (clans) {
+      /* the biggest clans of the year: the rest are named on the map */
+      const size = {};
+      for (const p of provinces) size[p.id] = (size[p.id] || 0) + p.area;
+      for (const id of Object.keys(size).filter(Boolean).sort((a, b) => size[b] - size[a]).slice(0, 4)) rows.push(`<li><i style="background:${clanOf(id).color}"></i><span><b>${esc(clanOf(id).name)}</b>${esc(clanOf(id).lead)}</span></li>`);
+      if (size['']) rows.push(`<li><i style="background:${E.clans.small.color}"></i><span><b>${esc(year === E.clans.split ? 'Neither side' : E.clans.small.name)}</b>${esc(year === E.clans.split ? 'Divided, or stayed out of the war' : 'Local families, temples and villages')}</span></li>`);
+      rows.push('<li class="note"><span>Main holder of each province. Approximate.</span></li>');
+    }
     if (closedNow()) rows.push(`<li><i class="fl">⛩</i><span><b>Four open doors</b>The rest of the world is dark while Japan is closed, ${E.doors.from}–${E.doors.to}</span></li>`);
     if (up) rows.push(`<li><i class="fl">⚑</i><span><b>Flags: ${up} independent ${up === 1 ? 'country' : 'countries'}</b>Gold edge: left in the last 5 years</span></li>`);
     return rows.join('');
@@ -334,7 +381,7 @@ export function createHistory(hooks) {
     if (!e) return;
     active = null; picked = null; showAll = false;
     setYear(e.year, true);
-    fly(e.camera);
+    fly(camOf(e));
     renderBarYear();
   }
   function openEvent(id) {
@@ -359,7 +406,7 @@ export function createHistory(hooks) {
   }
   /* how close to fly in: cities and myths are small places, so closer than an event */
   const zoomFor = (ev) => (ev.aside ? 2.4 : ev.kind === 'flag' ? 4 : ev.kind ? 26 : 6);
-  function backToEra() { active = null; if (!E) return; renderCard(); renderBarYear(); hooks.setHash(`empire:${E.id}@${year}`); fly(era.camera); }
+  function backToEra() { active = null; if (!E) return; renderCard(); renderBarYear(); hooks.setHash(`empire:${E.id}@${year}`); fly(camOf(era)); }
 
   /* ---------- Then and now ---------- */
   function thenAndNow() {
@@ -624,6 +671,13 @@ export function createHistory(hooks) {
   });
   function hoverCountry(f, xy) {
     if (!f) { hooks.tip(null); return; }
+    const ll = clansNow() && proj?.invert(xy);
+    const prov = ll && provinces.find((p) => d3.geoContains(p.f, ll));
+    if (prov) {
+      const c = clanOf(prov.id);
+      hooks.tip(`<div class="row"><span class="pdot" style="background:${c.color}"></span><div><b>${esc(prov.name)}</b></div></div><div class="s">${esc(fmtYear(year))}: ${esc(c.name)}${c.lead ? ` (${esc(c.lead)})` : ''}</div>`, xy);
+      return;
+    }
     const key = f.id || f.properties.name;
     const share = shown?.cover?.[key] || 0;
     const r = share ? coverRanges({ [key]: share }, era.margin, era.fixed || {})[0] : null;
@@ -639,6 +693,7 @@ export function createHistory(hooks) {
     const { ctx, path } = env;
     for (const i of snap.shapes) {
       const s = borders.shapes[i];
+      if (clansNow() && s.name === E.clans.replaces) continue;   // drawn province by province instead
       const col = colorOf(s);
       ctx.beginPath(); path(s.geometry);
       ctx.globalAlpha = 0.5 * alpha; ctx.fillStyle = col; ctx.fill();
@@ -658,6 +713,7 @@ export function createHistory(hooks) {
       dimWorld(env);
       if (k < 1 && fadeFrom) drawSnap(env, fadeFrom, 1 - k);
       drawSnap(env, shown, k);
+      if (clansNow()) drawClans(env);
       const { ctx, path } = env;
       if (picked) {
         ctx.beginPath(); path(picked);
@@ -731,13 +787,14 @@ export function createHistory(hooks) {
         ctx.lineWidth = on ? 2.5 : 1.8; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(rr * 1.1)}px Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(k.glyph, x, y + 0.5); ctx.textBaseline = 'alphabetic';
-        if (on || hov || env.scale >= 3.5) {
+        if (on || hov || (env.scale >= 3.5 && !clansNow())) {
           ctx.font = `700 ${on ? 14 : 12.5}px Inter, sans-serif`;
           const b = { x0: x - rr, y0: y - 10, x1: x + rr + 10 + ctx.measureText(ev.title).width, y1: y + 10 };
           if (on || hov || !boxes.some((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1)) { label(ctx, ev.title, x + rr + 6, y + 4.5, on ? 14 : 12.5); boxes.push(b); }
         }
         hits.push({ ev, x, y, r: rr + 5 });
       }
+      if (clansNow()) drawClanNames(env, view, boxes);
       /* capitals of this year: a small gold star (Greece shows its cities as coin pins instead) */
       for (const c of E.cities ? [] : E.capitals) {
         if (c.from > year || year > c.to) continue;
@@ -748,7 +805,7 @@ export function createHistory(hooks) {
         ctx.beginPath();
         for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, kk = i % 2 ? 3 : 7.5; ctx.lineTo(x + Math.cos(a) * kk, y + Math.sin(a) * kk); }
         ctx.closePath(); ctx.fillStyle = '#ffd25c'; ctx.fill(); ctx.strokeStyle = '#5a3a00'; ctx.lineWidth = 1; ctx.stroke();
-        if (env.scale > 2.2) {
+        if (env.scale > 2.2 && !clansNow()) {
           ctx.font = '700 12px Inter, sans-serif';
           const b = { x0: x - 8, y0: y - 10, x1: x + 14 + ctx.measureText(c.name).width, y1: y + 10 };
           if (!boxes.some((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1)) { label(ctx, c.name, x + 10, y + 4, 12); boxes.push(b); }
@@ -775,6 +832,7 @@ export function createHistory(hooks) {
       if (!E) return false;
       if (!reduce && performance.now() - fadeAt < FADE + 30) return true;
       if (dark !== +closedNow()) return true;
+      if (clansNow() && !reduce && provinces.some((p) => p.was !== null && performance.now() - p.at < CLAN_FADE + 30)) return true;
       if (routesOf(active).length && !reduce) return true;
       return !reduce && E.events.some((ev) => ev.aside && ev.era === era.id);
     },
@@ -910,6 +968,52 @@ export function createHistory(hooks) {
         if (W > 760) { ctx.font = '500 12px Inter, sans-serif'; ctx.strokeText(d.who, tx, ty + 15); ctx.fillStyle = '#e6edf5'; ctx.fillText(d.who, tx, ty + 15); }
       }
       if (doorEvent) hits.push({ ev: doorEvent, door: d, x, y, r: 15 });
+    }
+    ctx.restore();
+  }
+  const CLAN_FADE = 650;
+  /** Provinces in their clan's colour, thin lines between provinces, and a strong line where two clans meet. */
+  function drawClans(env) {
+    const { ctx, path } = env, now = performance.now();
+    proj = env.projection;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (const p of provinces) {
+      const k = reduce || p.was === null ? 1 : clamp((now - p.at) / CLAN_FADE, 0, 1);
+      ctx.beginPath(); path(p.f);
+      ctx.fillStyle = k < 1 ? d3.interpolateRgb(clanOf(p.was).color, clanOf(p.id).color)(k) : clanOf(p.id).color;
+      ctx.globalAlpha = p.id ? 0.86 : 0.7; ctx.fill();
+      ctx.globalAlpha = 0.35; ctx.strokeStyle = '#1a1206'; ctx.lineWidth = 0.8; ctx.stroke();
+      if (k < 1) { ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }   // just changed hands
+    }
+    ctx.restore();
+  }
+  /** Each clan's name, once, on the province nearest the middle of its largest block of land. */
+  function drawClanNames(env, view, boxes) {
+    const { ctx, projection, facing } = env;
+    const groups = d3.group(provinces.filter((p) => p.id && facing(p.c)), (p) => p.id);
+    const rows = [...groups].map(([id, list]) => ({ id, list, area: d3.sum(list, (p) => p.area) })).sort((a, b) => !!clanOf(b.id).first - !!clanOf(a.id).first || b.area - a.area);
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    for (const { id, list, area } of rows) {
+      const mid = [d3.sum(list, (p) => p.c[0] * p.area) / area, d3.sum(list, (p) => p.c[1] * p.area) / area];
+      const near = [...list].sort((a, b) => d3.geoDistance(a.c, mid) - d3.geoDistance(b.c, mid));
+      const size = clamp(11 + Math.sqrt(area) * 260 * env.scale / 6 / 2.6, 12, 25);
+      ctx.font = `800 ${size.toFixed(1)}px "Shippori Mincho", serif`;
+      const w = ctx.measureText(clanOf(id).name).width / 2 + 3, h = size / 2 + 1;
+      /* try the middle first, then just beside it, so event pins stay clickable */
+      for (const [p, dx, dy] of near.slice(0, 4).flatMap((q) => [[q, 0, 0], [q, 0, -h - 7], [q, 0, h + 9], [q, w + 12, 0], [q, -w - 12, 0], [q, 0, h + 22], [q, 0, -h - 20], ...(clanOf(id).first ? [[q, 0, 46], [q, -14, 58], [q, 16, 70]] : [])])) {
+        const [px, py] = projection(p.c), x = px + dx, y = py + dy;
+        const b = { x0: x - w, y0: y - h, x1: x + w, y1: y + h };
+        if (b.x0 < view.x0 || b.x1 > view.x1 || b.y0 < view.y0 || b.y1 > view.y1) continue;
+        if (boxes.some((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1)) continue;
+        if (hits.some((o) => o.x + o.r > b.x0 && o.x - o.r < b.x1 && o.y + o.r > b.y0 && o.y - o.r < b.y1)) continue;
+        if (dy > 40) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, b.y0 + 3); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff8e6'; ctx.stroke(); }   // too crowded: a line leads to the name
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,12,4,0.85)'; ctx.strokeText(clanOf(id).name, x, y);
+        ctx.fillStyle = '#fff8e6'; ctx.fillText(clanOf(id).name, x, y);
+        boxes.push(b);
+        break;
+      }
     }
     ctx.restore();
   }

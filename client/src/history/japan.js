@@ -1,15 +1,18 @@
 /*
  * Japan, hand-picked for History mode (design: world-map/japan-design-2026-12-25.md).
  *
- * Its borders hardly moved until 1868, so this mode has one thing of its own:
+ * Its borders hardly moved until 1868, so this mode has two things of its own:
  *  - doors: "the closed country". Between `from` and `to` the rest of the globe goes dark and the four places where
- *    outsiders could still trade glow as gates (drawn in history.js, with a switch on the bar)
+ *    outsiders could still trade glow as gates (drawn in history.js; it starts and ends by itself)
+ *  - clans: who held each province in the Warring States (./sengoku.js), with a switch on the bar
  * It also uses Britain's legend, gained / paid and plainYears. `hosted` lists countries that had Japanese troops
  * inside while another government still ruled: they get a colour, but are not counted as Japanese land.
  *
  * Places are [latitude, longitude]. All years are AD, so they are shown without "AD" (plainYears).
  * Borders come from client/public/history/japan-borders.json (scripts/build-history.mjs --only japan).
  */
+import { SENGOKU } from './sengoku.js';
+
 export const JAPAN = {
   id: 'japan',
   name: 'Japan',
@@ -33,6 +36,7 @@ export const JAPAN = {
     { name: 'Japanese troops, French rule', text: 'Vietnam, Laos and Cambodia until March 1945' },
   ],
   hosted: { from: 1941, to: 1944, iso: ['704', '418', '116'], text: 'had Japanese troops inside, but the French still governed it' },
+  clans: SENGOKU,
   doors: {
     from: 1641, to: 1853, event: 'doors',
     list: [
@@ -44,16 +48,16 @@ export const JAPAN = {
   },
   /* busy years get more of the bar */
   scale: [
-    { from: 540, to: 1185, share: 0.13 },
-    { from: 1185, to: 1467, share: 0.12 },
-    { from: 1467, to: 1603, share: 0.2 },
-    { from: 1603, to: 1868, share: 0.2 },
-    { from: 1868, to: 1946, share: 0.28 },
-    { from: 1946, to: 2024, share: 0.07 },
+    { from: 540, to: 1185, share: 0.07 },
+    { from: 1185, to: 1467, share: 0.07 },
+    { from: 1467, to: 1603, share: 0.36 },
+    { from: 1603, to: 1868, share: 0.18 },
+    { from: 1868, to: 1946, share: 0.26 },
+    { from: 1946, to: 2024, share: 0.06 },
   ],
   sources: [
     'The home islands are drawn with today\'s coastline. Before 1190 the northern edge is a rough line: the court\'s control faded out towards the north, where the Emishi people lived.',
-    'The land of the rival warlords (1467–1600) is shown in one colour, because their borders changed almost every year and no reliable map covers them all.',
+    'The Warring States map shows the main holder of each province, pieced together from standard histories. Many provinces were shared and the edges moved every year, so read it as a guide, not a survey. The province shapes are put together from today\'s towns and cities (Global Map Japan, Geospatial Information Authority of Japan).',
     'Okinawa is coloured from 1609, when the lord of Satsuma conquered it. It kept its own king until 1879. Vietnam, Laos and Cambodia are coloured but not counted as Japanese land for 1941–1944.',
     'The figures on the cards come from museums, official records and standard histories. Where historians disagree, the card gives a range.',
   ],
@@ -76,8 +80,8 @@ export const JAPAN = {
       paid: 'The emperor and his court, and the warriors who fought off the Mongols and were hardly rewarded, because there was no new land to share out.',
     },
     {
-      id: 'war', n: 3, title: 'A country at war with itself', from: 1467, to: 1602, year: 1582,
-      margin: 0.06, camera: { ll: [35.4, 135], z: 6 },
+      id: 'war', n: 3, title: 'The Warring States', from: 1467, to: 1602, year: 1560,
+      margin: 0.06, camera: { ll: [35.9, 132.6], z: 8 }, phoneCamera: { ll: [35.4, 135.5], z: 6 },
       note: "In 1467 a quarrel over who would be the next shogun turned into a war that burned down much of Kyoto. After it nobody was in control. For more than a century local warlords, the daimyo, fought each other for land.\n\nThree men ended it. Oda Nobunaga conquered the centre of the country with new weapons and no mercy. Toyotomi Hideyoshi, who had started life as a poor foot soldier's son, finished the job. Tokugawa Ieyasu waited, outlived them both, and took everything.",
       legacy: "Japanese schoolchildren learn the three men through a rhyme about a bird that will not sing. Nobunaga says kill it, Hideyoshi says make it want to sing, and Ieyasu says wait. Himeji Castle, rebuilt just after the wars, is one of the few great castles that still stand in their original form.",
       gained: 'Clever and ruthless men of any birth, gun makers, and the merchants of Sakai and Kyoto.',
@@ -110,15 +114,6 @@ export const JAPAN = {
   /* type: battle | event | person | explainer. `routes` are drawn when the card is open; `camera` overrides the automatic view. */
   events: [
     /* 1. Emperors and temples */
-    { id: 'buddhism', era: 'court', year: 552, yearText: '538 or 552', type: 'event', title: 'Buddhism arrives', where: 'Asuka, near Nara', ll: [34.479, 135.82],
-      routes: [[[36.46, 127.12], [34.7, 126.2], [33.9, 129.2], [33.95, 131], [34.4, 134], [34.479, 135.82]]],
-      camera: { ll: [35, 133], z: 6 },
-      fact: 'A king of Baekje, in today\'s South Korea, sent the Japanese court a statue of the Buddha and some holy texts.',
-      note: "One old book gives the year as 552, another as 538. Either way, the gift split the court. The Soga family wanted to accept the new god. The Mononobe warned that it would anger the old ones, the kami of Japan.\n\nIt came to a battle in 587, and the Soga won. They built Asuka-dera, one of the first full temples in Japan, with the help of Korean craftsmen. The old beliefs did not disappear. Many Japanese people still visit both Shinto shrines and Buddhist temples." },
-    { id: 'kojiki', era: 'court', year: 712, type: 'explainer', title: 'The first history book', where: 'Nara', ll: [34.692, 135.796],
-      fact: 'The Kojiki, or "Record of Ancient Matters", was given to Empress Genmei in 712. It is usually called the oldest surviving book in Japan.',
-      myth: { verdict: 'legend', text: 'The first emperor, Jimmu, was descended from the sun goddess Amaterasu and began to rule in 660 BC. Historians treat him as a legend: there is no evidence of a Japanese state that early.' },
-      note: "A courtier called O no Yasumaro wrote down stories that a man or woman named Hieda no Are knew by heart. It opens with the gods making the islands of Japan and ends with real rulers, with no clear line between the two.\n\nThat was the point. The book showed that the ruling family came from the gods. More than a thousand years later, before and during the Second World War, schools taught it as fact." },
     { id: 'kyoto', era: 'court', year: 794, type: 'event', title: 'Kyoto becomes the capital', where: 'Kyoto', ll: [35.012, 135.768],
       fact: 'Emperor Kanmu moved the court to Heian-kyo, today\'s Kyoto, in 794. Emperors lived there until 1868.',
       note: "The new city was a neat grid of streets, copied from Chang'an, the capital of China. Its name meant \"capital of peace and calm\". Historians think Kanmu wanted to get away from Nara, where the great Buddhist temples had grown too powerful.\n\nHe had already tried another site, Nagaoka, and left it after ten years of floods, disease and a murder that people blamed on an angry ghost. You can still see the old grid in the streets of central Kyoto." },
@@ -137,15 +132,19 @@ export const JAPAN = {
       fact: 'Kublai Khan sent two fleets. The second, in 1281, is said to have carried about 140,000 men, most of them from China and Korea.',
       myth: { verdict: 'disputed', text: '"Divine winds saved Japan." A typhoon really did wreck the fleet of 1281. But by then a stone wall about 20 km long had helped to keep it from landing for about two months. In 1274 nobody is sure why the Mongols left.' },
       note: "Kublai Khan wanted Japan to accept him as its overlord. The shogun's government would not answer, and later beheaded his envoys.\n\nThe samurai fought one by one and called out their names. The invaders fought in groups, with poisoned arrows and exploding bombs. Pieces of those bombs have been found on the sea floor. The divine wind, kamikaze in Japanese, was remembered almost 700 years later as the name for the suicide pilots of the Second World War." },
-    { id: 'pavilion', era: 'samurai', year: 1397, type: 'event', title: 'The Golden Pavilion', where: 'Kinkaku-ji, Kyoto', ll: [35.039, 135.729],
-      fact: 'Shogun Ashikaga Yoshimitsu began to build himself a villa in Kyoto in 1397. Its top two floors are covered in gold leaf.',
-      myth: { verdict: 'true', text: 'The original stood until 1950, when a 22-year-old trainee monk set it on fire. The one you see today was finished in 1955.' },
-      note: "Yoshimitsu was the most powerful shogun of his family. He ended a split of almost 60 years in which Japan had two rival emperors. He also traded with China, and accepted the title \"King of Japan\" from its emperor, which shocked many at home.\n\nAfter his death the villa became a Zen temple, as he had wished. The writer Yukio Mishima turned the story of the fire into a famous novel in 1956." },
 
     /* 3. A country at war with itself */
     { id: 'guns', era: 'war', year: 1543, type: 'event', title: 'Guns arrive', where: 'Tanegashima island', ll: [30.6, 130.98],
       fact: 'A storm drove a Chinese ship with Portuguese traders on board to the island of Tanegashima. The young lord bought two of their guns.',
       note: "The lord, Tokitaka, was about 15. He told his swordsmith to copy the weapon. Within a few decades Japanese workshops had made so many that the country may have had more guns than any in Europe.\n\nThe traders brought another import. In 1549 the Jesuit Francis Xavier landed at Kagoshima, and by 1600 a few hundred thousand Japanese people were Christian. Portuguese left words behind too: \"pan\", the Japanese for bread, is one of them." },
+    { id: 'okehazama', era: 'war', year: 1560, type: 'battle', title: 'Okehazama: ten against one', where: 'Near Nagoya, Aichi', ll: [35.05, 136.97],
+      fact: 'On 12 June 1560 Oda Nobunaga, with 2,000 to 3,000 men, attacked an army of about 25,000 and killed its leader, Imagawa Yoshimoto.',
+      myth: { verdict: 'disputed', text: 'The famous version has Nobunaga sneaking round through the hills to strike from behind. Many historians now think he simply attacked from the front.' },
+      note: "Yoshimoto was one of the strongest lords in Japan and Nobunaga was a minor one. The Imagawa had won the first fights and were resting in a narrow valley. A thunderstorm hid the Oda as they came close.\n\nIt changed everything. The Imagawa never recovered. A young man who had served them, the future Tokugawa Ieyasu, broke free and became Nobunaga's ally." },
+    { id: 'kawanakajima', era: 'war', year: 1561, yearText: '1553–1564', type: 'battle', title: 'The Tiger and the Dragon', where: 'Kawanakajima, Nagano', ll: [36.59, 138.19],
+      fact: 'Takeda Shingen and Uesugi Kenshin fought five times over the same plain. The fourth battle, in 1561, was the bloodiest. Neither ever won the plain for good.',
+      myth: { verdict: 'legend', text: 'Kenshin is said to have ridden into Shingen\'s camp and swung his sword at him, and Shingen to have blocked it with his iron war fan. A statue shows the moment, but there is no solid proof that it happened.' },
+      note: "They were nicknamed the Tiger of Kai and the Dragon of Echigo. In 1561 thousands died on each side, though nobody agrees on how many.\n\nWhile the two best generals in the east wore each other down, Nobunaga was free to grow in the centre." },
     { id: 'nagashino', era: 'war', year: 1575, type: 'battle', title: 'Nagashino: guns against horses', where: 'Shinshiro, Aichi', ll: [34.92, 137.56],
       fact: 'On 28 June 1575 Oda Nobunaga placed his gunners behind wooden fences and shattered the army of the Takeda clan.',
       myth: { verdict: 'disputed', text: 'The famous story says that 3,000 gunners fired in three rows, taking turns, so the shooting never stopped. The oldest account does not mention this. Most historians now think it was added later, and some old copies say 1,000 guns, not 3,000.' },
@@ -154,6 +153,9 @@ export const JAPAN = {
       fact: 'On 21 June 1582 Akechi Mitsuhide, one of Nobunaga\'s own generals, surrounded him in a temple in Kyoto with about 13,000 men.',
       myth: { verdict: 'disputed', text: 'Nobody knows why Mitsuhide did it. There are more than 50 theories, from insults and ambition to a secret plot. Nobunaga\'s body was never found.' },
       note: "Nobunaga was close to uniting Japan and had only a small guard with him. He fought until he was wounded, then killed himself as the building burned.\n\nHideyoshi, another of his generals, was far away in the west. He made peace with the enemy he was fighting, rushed back and crushed Mitsuhide about two weeks later. The poor soldier's son was now the strongest man in Japan. In 1588 he ordered farmers to hand in their swords, so that nobody could rise the way he had." },
+    { id: 'odawara', era: 'war', year: 1590, type: 'battle', title: 'Odawara: the last clan falls', where: 'Odawara, Kanagawa', ll: [35.25, 139.15],
+      fact: 'Hideyoshi surrounded the Hojo castle with around 200,000 men from May to August 1590. When it gave up, all of Japan was under one ruler.',
+      note: "It was more like a festival than a battle. Hideyoshi's camp had musicians, acrobats and fire-eaters. He also had a castle built on a hill nearby, hidden by trees until it was ready, so that it seemed to appear overnight.\n\nHe gave the Hojo lands to Tokugawa Ieyasu, far from the capital. Ieyasu settled in a small castle town called Edo. Today it is Tokyo." },
     { id: 'korea', era: 'war', year: 1592, yearText: '1592–1598', type: 'battle', title: 'Hideyoshi invades Korea', where: 'Busan, South Korea', ll: [35.1, 129.04],
       routes: [[[33.53, 129.87], [34.3, 129.4], [35.1, 129.04], [35.87, 128.6], [36.97, 127.9], [37.57, 127], [39.02, 125.75]]],
       camera: { ll: [36, 129], z: 6 },
