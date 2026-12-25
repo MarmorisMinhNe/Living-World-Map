@@ -174,7 +174,8 @@ body .top{width:min(620px,calc(100% - 32px))}
 .histpick{position:absolute;z-index:7;left:50%;transform:translateX(calc(-50% - 215px));bottom:calc(106px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px;background:#fffaf0;color:#132733;border-radius:12px;padding:9px 10px 9px 14px;box-shadow:0 6px 18px rgba(0,0,0,.3);max-width:min(560px,calc(100% - 480px));font-size:14px}
 .histpick img.fl,.histpick .fl{width:24px;height:17px;object-fit:cover;border-radius:2px;flex:none}
 .histpick button{font:600 13px Inter,sans-serif;color:#fff;background:#132733;border:0;border-radius:8px;padding:7px 11px;cursor:pointer;flex:none}
-.histpick button.x{background:none;color:#132733;font-size:18px;padding:2px 6px}
+/* beside the button, not in the corner: .x is placed absolutely everywhere else */
+.histpick button.x{position:static;width:30px;height:30px;background:none;color:#132733;font-size:18px;padding:0}
 
 /* ---------- Rome's panel: red cloth with a woven pattern, gold lines, Caesar's bust, laurels ---------- */
 #histcard[data-theme=rome]{--gold:#d8b25a;--gold2:#f3dc95;--cloth:#6e111b;
@@ -306,6 +307,11 @@ body .top{width:min(620px,calc(100% - 32px))}
 .histpick:not([hidden])+.histlegend{bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 @media(max-width:760px){.histlegend{display:none}.histlegend-in{display:grid}}
 
+@media(max-width:1100px){
+  .histpick{flex-wrap:wrap}
+  .histpick span{flex:1 1 0}
+  .histpick [data-act=open]{order:1;flex:1 0 100%}   /* on its own line, or a long country name leaves no room for the text */
+}
 @media(max-width:1100px){.histbar .hb-eras button span{font-size:0}.histbar .hb-eras button span::first-letter{font-size:11px}}
 @media(max-width:760px){
   #histcard{left:0;right:0;bottom:0;top:auto;width:auto;height:min(46%,520px);border-radius:18px 18px 0 0;animation:up .35s ease-out}
