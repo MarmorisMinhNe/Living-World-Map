@@ -1,6 +1,108 @@
-/* A slim header in the site's colours above Swagger UI. */
-body { margin: 0; background: #fff; }
-.bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 20px; background: #061a2a; font: 600 15px/1.4 Inter, system-ui, sans-serif; }
-.bar a { display: inline-flex; align-items: center; gap: 10px; color: #e8f4fa; text-decoration: none; }
-.bar a:hover, .bar a:focus-visible { text-decoration: underline; }
-.swagger-ui .info { margin: 28px 0; }
+/*
+ * The API docs in the map's colours: deep blues, white text, green for what you can press.
+ * Swagger UI's own dark mode (class "dark-mode" on <html>) is the base; this file recolours it.
+ */
+:root { color-scheme: dark; --bg: #061a2a; --card: #0b2a40; --card-2: #0f3550; --line: #1f506f; --blue: #1b6ca8; --sky: #8fd0f5; --green: #177a50; --mint: #5fe3a1; --ink: #fff; --soft: #d3e4ef; --mono: ui-monospace, SFMono-Regular, Consolas, monospace; }
+* { box-sizing: border-box; }
+html.dark-mode { background: var(--bg); }
+body { margin: 0; background: linear-gradient(#0d3b57, var(--bg) 560px); color: var(--ink); font: 15px/1.55 Inter, system-ui, sans-serif; }
+a { color: var(--mint); }
+code { font-family: var(--mono); font-size: .92em; }
+:focus-visible { outline: 2px solid var(--mint) !important; outline-offset: 2px; }
+
+/* Heading */
+.hero, main { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; font-weight: 600; }
+.bar a { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; color: var(--ink); text-decoration: none; }
+.bar a:hover { color: var(--mint); }
+h1 { margin: 44px 0 10px; font: 800 clamp(30px, 5vw, 46px)/1.1 Archivo, Inter, sans-serif; font-stretch: 112%; text-wrap: balance; }
+.hero p { max-width: 62ch; margin: 0; color: var(--soft); font-size: 17px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; }
+.chips li { padding: 5px 13px; border: 1px solid var(--mint); border-radius: 99px; background: rgb(23 122 80 / .35); font-size: 14px; font-weight: 500; }
+h2 { margin: 48px 0 6px; font: 800 26px/1.2 Archivo, Inter, sans-serif; font-stretch: 112%; }
+main { padding-bottom: 80px; }
+
+/* Swagger UI: layout and type */
+html.dark-mode .swagger-ui { background: none; color: var(--ink); font-family: inherit; }
+.swagger-ui .wrapper { max-width: none; padding: 0; }
+.swagger-ui .information-container, .swagger-ui .scheme-container { display: none; }
+html.dark-mode .swagger-ui :is(p, li, td, th, label, h3, h4, h5, small, .opblock-tag, .opblock-tag small, .tab li, .response-col_status, .response-col_links, .parameter__name, .parameter__type, .parameter__in, .opblock-summary-path, .opblock-summary-path a, .opblock-summary-description, .opblock-description-wrapper p, .opblock-section-header h4, .opblock-section-header label, .responses-inner h4, .responses-inner h5, .renderedMarkdown p) { color: var(--ink); font-family: inherit; }
+html.dark-mode .swagger-ui :is(.opblock-summary-path, .opblock-summary-path a, .parameter__name) { font-family: var(--mono); }
+html.dark-mode .swagger-ui :is(.markdown, .renderedMarkdown) code { background: var(--bg); color: var(--sky); }
+html.dark-mode .swagger-ui .opblock-tag { padding: 14px 0 10px; border-bottom: 1px solid var(--line); font-size: 19px; }
+html.dark-mode .swagger-ui .opblock-tag:hover { background: none; }
+html.dark-mode .swagger-ui .opblock-tag small { color: var(--soft); font-size: 14px; }
+html.dark-mode .swagger-ui svg { fill: var(--ink); }
+
+/* Route cards */
+html.dark-mode .swagger-ui .opblock.opblock-get { margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: none; overflow: hidden; }
+html.dark-mode .swagger-ui .opblock.opblock-get:hover, html.dark-mode .swagger-ui .opblock.opblock-get.is-open { border-color: var(--mint); }
+html.dark-mode .swagger-ui .opblock.opblock-get .opblock-summary { padding: 9px 12px; }
+html.dark-mode .swagger-ui .opblock.opblock-get .opblock-summary-method { min-width: 62px; padding: 7px 0; border-radius: 7px; background: var(--blue); color: #fff; font-family: inherit; }
+html.dark-mode .swagger-ui .opblock-summary-description { color: var(--soft); }
+.swagger-ui .opblock-summary-path a.nostyle { display: inline-block; min-height: 24px; line-height: 24px; }
+html.dark-mode .swagger-ui .opblock.opblock-get .opblock-section-header { min-height: 44px; border-color: var(--line); background: var(--card-2); box-shadow: none; }
+html.dark-mode .swagger-ui .opblock.opblock-get .tab-header .tab-item.active h4 span::after { background: var(--mint) !important; }
+html.dark-mode .swagger-ui .opblock.opblock-get table thead tr :is(td, th) { border-color: var(--line); }
+html.dark-mode .swagger-ui .opblock.opblock-get .parameter__name.required span, html.dark-mode .swagger-ui .opblock.opblock-get .parameter__name.required::after { color: var(--mint); }
+html.dark-mode .swagger-ui :is(input[type=text], select, textarea) { border: 1px solid #5b8cab; border-radius: 8px; background-color: var(--bg); color: #fff; }
+
+/* Buttons: green is the one to press */
+html.dark-mode .swagger-ui :is(.btn, .btn.cancel, .btn-clear) { border: 1px solid #5b8cab; border-radius: 8px; background: none; color: #fff; box-shadow: none; font-family: inherit; }
+html.dark-mode .swagger-ui .opblock .btn.execute { border-color: var(--mint); background: var(--green); color: #fff; }
+html.dark-mode .swagger-ui .opblock .btn.execute:hover { background: #126640; }
+html.dark-mode .swagger-ui .opblock .opblock-section-header .try-out__btn.btn.cancel { border-color: #5b8cab; color: #fff; }
+html.dark-mode .swagger-ui .btn-group { gap: 10px; }
+html.dark-mode .swagger-ui .btn-group .btn { border-radius: 8px; }
+
+/* Answers */
+html.dark-mode .swagger-ui .responses-inner { padding: 16px 20px; }
+html.dark-mode .swagger-ui .response-col_status { color: var(--mint); font-weight: 600; }
+html.dark-mode .swagger-ui .opblock.opblock-get :is(.highlight-code, .curl-command, .request-url, .opblock-body) pre { border: 1px solid var(--line); border-radius: 8px; background: var(--bg) !important; }
+html.dark-mode .swagger-ui .opblock-body pre code { background: none !important; }
+.swagger-ui .response-controls { display: none; }
+html.dark-mode .swagger-ui :is(.copy-to-clipboard, .download-contents) { background: var(--blue); color: #fff; }
+html.dark-mode .swagger-ui .tab li button.tablinks { color: var(--soft); font-family: inherit; }
+html.dark-mode .swagger-ui .tab li.active button.tablinks { color: var(--mint); }
+html.dark-mode .swagger-ui .model-box, html.dark-mode .swagger-ui .model-box:hover { display: block; padding: 0; background: none; }
+html.dark-mode .swagger-ui .dialog-ux .modal-ux { border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.swagger-ui .responses-table .response-col_links { display: none; }
+.swagger-ui .responses-table > thead .col_header.response-col_links { display: none; }
+
+/* Our schema tables (schemas.js) */
+.swagger-ui .schema-list > p { margin: 0 0 14px; }
+.schema-list details { margin: 0 0 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.schema-list details[open], .schema-list details:hover { border-color: var(--mint); }
+.schema-list summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 12px 16px; cursor: pointer; list-style: none; }
+.schema-list summary::-webkit-details-marker { display: none; }
+.schema-list summary::before { content: "+"; width: 12px; color: var(--mint); font: 600 18px/1 var(--mono); }
+.schema-list details[open] summary::before { content: "−"; }
+.schema-list summary strong { font-size: 16px; }
+.schema-list summary span { color: var(--soft); }
+.fields { overflow-x: auto; border-top: 1px solid var(--line); }
+.opblock .fields { border: 1px solid var(--line); border-radius: 10px; }
+.swagger-ui .fields table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.swagger-ui .fields table :is(th, td), .swagger-ui .fields table tbody tr td:first-of-type { padding: 9px 14px; border: 0; text-align: left; vertical-align: top; font-size: 14px; font-weight: 400; min-width: 0; }
+.swagger-ui .fields table thead th { background: var(--card-2); font-weight: 600; }
+.swagger-ui .fields tbody tr { border-top: 1px solid rgb(31 80 111 / .6); }
+.swagger-ui .fields tbody th { white-space: nowrap; font-family: var(--mono) !important; }
+.swagger-ui .fields tbody th small { margin-left: 8px; padding: 0; background: none; color: var(--soft); font-size: 12px; }
+.swagger-ui .fields th button { min-height: 24px; padding: 0; border: 0; background: none; color: var(--mint); font: inherit; cursor: pointer; }
+.swagger-ui .fields th button::before { content: "▸ "; }
+.swagger-ui .fields th button[aria-expanded=true]::before { content: "▾ "; }
+html.dark-mode .swagger-ui .fields td.type { color: var(--sky); font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+html.dark-mode .swagger-ui .fields td.type small { color: var(--soft); font-family: inherit; font-size: 12px; }
+.fields td.eg { color: var(--soft); }
+.fields td code { color: var(--soft); overflow-wrap: anywhere; }
+.swagger-ui .fields .depth-1 th { padding-left: 34px; } .swagger-ui .fields .depth-2 th { padding-left: 54px; } .swagger-ui .fields .depth-3 th { padding-left: 74px; } .swagger-ui .fields .depth-4 th { padding-left: 94px; }
+.fields tr[class^=depth-]:not(.depth-0) { background: rgb(6 26 42 / .45); }
+
+/* Phones: each field becomes a small block instead of a table row */
+@media (max-width: 700px) {
+  .swagger-ui .fields thead { display: none; }
+  .swagger-ui .fields tbody tr { display: grid; padding: 8px 0; }
+  .swagger-ui .fields table tbody :is(th, td), .swagger-ui .fields table tbody tr td:first-of-type { padding: 2px 14px; border: 0; }
+  html.dark-mode .swagger-ui .fields td.type { white-space: normal; }
+  .swagger-ui .fields td:empty { display: none; }
+  html.dark-mode .swagger-ui .opblock-summary-description { flex-basis: 100%; }
+}

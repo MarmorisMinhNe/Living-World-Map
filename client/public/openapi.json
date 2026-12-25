@@ -495,6 +495,7 @@
     "schemas": {
       "Error": {
         "type": "object",
+        "description": "What every error looks like.",
         "properties": {
           "error": {
             "type": "string",
@@ -518,6 +519,7 @@
       },
       "CountrySummary": {
         "type": "object",
+        "description": "One country in the full list, with the latest value of each statistic.",
         "properties": {
           "stats": {
             "type": "object",
@@ -550,7 +552,7 @@
           },
           "iso3": {
             "type": "string",
-            "description": "ISO 3166-1 alpha-3 code.",
+            "description": "3-letter country code.",
             "examples": [
               "VNM"
             ]
@@ -562,7 +564,8 @@
             ],
             "examples": [
               "VN"
-            ]
+            ],
+            "description": "2-letter code."
           },
           "ccn3": {
             "type": [
@@ -578,7 +581,8 @@
             "type": "string",
             "examples": [
               "Vietnam"
-            ]
+            ],
+            "description": "Common English name."
           },
           "officialName": {
             "type": [
@@ -587,7 +591,8 @@
             ],
             "examples": [
               "Socialist Republic of Vietnam"
-            ]
+            ],
+            "description": "Full official name."
           },
           "capital": {
             "type": [
@@ -596,7 +601,8 @@
             ],
             "examples": [
               "Hanoi"
-            ]
+            ],
+            "description": "Capital city."
           },
           "region": {
             "type": [
@@ -605,7 +611,8 @@
             ],
             "examples": [
               "Asia"
-            ]
+            ],
+            "description": "Part of the world."
           },
           "subregion": {
             "type": [
@@ -614,7 +621,8 @@
             ],
             "examples": [
               "South-Eastern Asia"
-            ]
+            ],
+            "description": "Smaller region."
           },
           "flag": {
             "type": [
@@ -623,7 +631,8 @@
             ],
             "examples": [
               "🇻🇳"
-            ]
+            ],
+            "description": "Flag emoji."
           },
           "population": {
             "type": [
@@ -632,7 +641,8 @@
             ],
             "examples": [
               101000000
-            ]
+            ],
+            "description": "Number of people."
           },
           "populationYear": {
             "type": [
@@ -652,8 +662,8 @@
             "description": "Centre of the country, `[latitude, longitude]`.",
             "examples": [
               [
-                21.035,
-                105.848
+                16.167,
+                107.833
               ]
             ],
             "items": {
@@ -697,7 +707,8 @@
             ],
             "examples": [
               false
-            ]
+            ],
+            "description": "Has no coast."
           },
           "drivesOn": {
             "type": [
@@ -706,7 +717,8 @@
             ],
             "examples": [
               "right"
-            ]
+            ],
+            "description": "`left` or `right`."
           },
           "languages": {
             "type": "array",
@@ -717,7 +729,8 @@
             ],
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Main languages."
           },
           "zones": {
             "type": "integer",
@@ -767,13 +780,14 @@
       },
       "CountryProfile": {
         "type": "object",
+        "description": "Everything the country panel shows.",
         "properties": {
           "country": {
             "type": "object",
             "properties": {
               "iso3": {
                 "type": "string",
-                "description": "ISO 3166-1 alpha-3 code.",
+                "description": "3-letter country code.",
                 "examples": [
                   "VNM"
                 ]
@@ -785,7 +799,8 @@
                 ],
                 "examples": [
                   "VN"
-                ]
+                ],
+                "description": "2-letter code."
               },
               "ccn3": {
                 "type": [
@@ -794,13 +809,15 @@
                 ],
                 "examples": [
                   "704"
-                ]
+                ],
+                "description": "ISO numeric code."
               },
               "name": {
                 "type": "string",
                 "examples": [
                   "Vietnam"
-                ]
+                ],
+                "description": "Common English name."
               },
               "officialName": {
                 "type": [
@@ -809,7 +826,8 @@
                 ],
                 "examples": [
                   "Socialist Republic of Vietnam"
-                ]
+                ],
+                "description": "Full official name."
               },
               "capital": {
                 "type": [
@@ -818,14 +836,15 @@
                 ],
                 "examples": [
                   "Hanoi"
-                ]
+                ],
+                "description": "Capital city."
               },
               "capitalLatLon": {
                 "type": [
                   "array",
                   "null"
                 ],
-                "description": "`[latitude, longitude]`.",
+                "description": "The capital, `[latitude, longitude]`.",
                 "examples": [
                   [
                     21.035,
@@ -843,11 +862,11 @@
                   "array",
                   "null"
                 ],
-                "description": "`[latitude, longitude]`.",
+                "description": "Centre of the country, `[latitude, longitude]`.",
                 "examples": [
                   [
-                    21.035,
-                    105.848
+                    16.167,
+                    107.833
                   ]
                 ],
                 "items": {
@@ -863,7 +882,8 @@
                 ],
                 "examples": [
                   "Asia"
-                ]
+                ],
+                "description": "Part of the world."
               },
               "subregion": {
                 "type": [
@@ -872,7 +892,8 @@
                 ],
                 "examples": [
                   "South-Eastern Asia"
-                ]
+                ],
+                "description": "Smaller region."
               },
               "areaKm2": {
                 "type": [
@@ -881,7 +902,8 @@
                 ],
                 "examples": [
                   331212
-                ]
+                ],
+                "description": "Square kilometres."
               },
               "population": {
                 "type": [
@@ -890,7 +912,8 @@
                 ],
                 "examples": [
                   101000000
-                ]
+                ],
+                "description": "Number of people."
               },
               "languages": {
                 "type": "array",
@@ -901,7 +924,8 @@
                 ],
                 "items": {
                   "type": "string"
-                }
+                },
+                "description": "Main languages."
               },
               "timezones": {
                 "type": "array",
@@ -912,7 +936,8 @@
                 ],
                 "items": {
                   "type": "string"
-                }
+                },
+                "description": "Time zones, as UTC offsets."
               },
               "flagSvg": {
                 "type": [
@@ -921,7 +946,8 @@
                 ],
                 "examples": [
                   "https://flagcdn.com/vn.svg"
-                ]
+                ],
+                "description": "Address of the flag picture."
               },
               "flagEmoji": {
                 "type": [
@@ -930,7 +956,8 @@
                 ],
                 "examples": [
                   "🇻🇳"
-                ]
+                ],
+                "description": "Flag emoji."
               },
               "callingCode": {
                 "type": [
@@ -939,7 +966,8 @@
                 ],
                 "examples": [
                   "+84"
-                ]
+                ],
+                "description": "Phone code."
               },
               "unMember": {
                 "type": [
@@ -948,7 +976,8 @@
                 ],
                 "examples": [
                   true
-                ]
+                ],
+                "description": "UN member."
               },
               "independent": {
                 "type": [
@@ -957,7 +986,8 @@
                 ],
                 "examples": [
                   true
-                ]
+                ],
+                "description": "Independent country."
               },
               "landlocked": {
                 "type": [
@@ -966,7 +996,8 @@
                 ],
                 "examples": [
                   false
-                ]
+                ],
+                "description": "Has no coast."
               },
               "drivesOn": {
                 "type": [
@@ -975,7 +1006,8 @@
                 ],
                 "examples": [
                   "right"
-                ]
+                ],
+                "description": "`left` or `right`."
               }
             },
             "required": [
@@ -1000,7 +1032,8 @@
               "independent",
               "landlocked",
               "drivesOn"
-            ]
+            ],
+            "description": "Facts about the country."
           },
           "stats": {
             "type": "object",
@@ -1022,25 +1055,29 @@
                   "type": "string",
                   "examples": [
                     "Life expectancy"
-                  ]
+                  ],
+                  "description": "Name to show."
                 },
                 "unit": {
                   "type": "string",
                   "examples": [
                     "years"
-                  ]
+                  ],
+                  "description": "What the value counts."
                 },
                 "year": {
                   "type": "integer",
                   "examples": [
                     2024
-                  ]
+                  ],
+                  "description": "Year of the value."
                 },
                 "value": {
                   "type": "number",
                   "examples": [
                     74.6
-                  ]
+                  ],
+                  "description": "The latest value."
                 }
               },
               "required": [
@@ -1060,7 +1097,8 @@
                   "type": "string",
                   "examples": [
                     "VND"
-                  ]
+                  ],
+                  "description": "3-letter currency code."
                 },
                 "name": {
                   "type": [
@@ -1069,7 +1107,8 @@
                   ],
                   "examples": [
                     "Vietnamese đồng"
-                  ]
+                  ],
+                  "description": "Currency name."
                 },
                 "symbol": {
                   "type": [
@@ -1078,7 +1117,8 @@
                   ],
                   "examples": [
                     "₫"
-                  ]
+                  ],
+                  "description": "Currency sign."
                 },
                 "perUsd": {
                   "type": [
@@ -1098,7 +1138,8 @@
                   "examples": [
                     "2026-12-04"
                   ],
-                  "format": "date"
+                  "format": "date",
+                  "description": "Day of the rate."
                 }
               },
               "required": [
@@ -1108,7 +1149,8 @@
                 "perUsd",
                 "asOf"
               ]
-            }
+            },
+            "description": "Currencies used there."
           },
           "neighbours": {
             "type": "array",
@@ -1119,13 +1161,15 @@
                   "type": "string",
                   "examples": [
                     "LAO"
-                  ]
+                  ],
+                  "description": "3-letter code."
                 },
                 "name": {
                   "type": "string",
                   "examples": [
                     "Laos"
-                  ]
+                  ],
+                  "description": "Country name."
                 },
                 "known": {
                   "type": "boolean",
@@ -1140,7 +1184,8 @@
                 "name",
                 "known"
               ]
-            }
+            },
+            "description": "Countries it shares a land border with."
           },
           "freshness": {
             "type": "object",
@@ -1157,7 +1202,8 @@
                     "examples": [
                       "2026-12-25T02:33:17.000Z"
                     ],
-                    "format": "date-time"
+                    "format": "date-time",
+                    "description": "When it was last saved."
                   },
                   "source": {
                     "type": [
@@ -1166,20 +1212,23 @@
                     ],
                     "examples": [
                       "restcountries"
-                    ]
+                    ],
+                    "description": "Where the facts came from."
                   },
                   "stale": {
                     "type": "boolean",
                     "examples": [
                       false
-                    ]
+                    ],
+                    "description": "True when it is older than it should be."
                   }
                 },
                 "required": [
                   "updatedAt",
                   "source",
                   "stale"
-                ]
+                ],
+                "description": "Country facts."
               },
               "stats": {
                 "type": "object",
@@ -1192,19 +1241,22 @@
                     "examples": [
                       "2026-12-25T02:33:17.000Z"
                     ],
-                    "format": "date-time"
+                    "format": "date-time",
+                    "description": "When it was last saved."
                   },
                   "stale": {
                     "type": "boolean",
                     "examples": [
                       false
-                    ]
+                    ],
+                    "description": "True when it is older than it should be."
                   }
                 },
                 "required": [
                   "updatedAt",
                   "stale"
-                ]
+                ],
+                "description": "World Bank statistics."
               },
               "rates": {
                 "type": "object",
@@ -1217,7 +1269,8 @@
                     "examples": [
                       "2026-12-25T02:33:17.000Z"
                     ],
-                    "format": "date-time"
+                    "format": "date-time",
+                    "description": "When it was last saved."
                   },
                   "asOf": {
                     "type": [
@@ -1227,20 +1280,23 @@
                     "examples": [
                       "2026-12-04"
                     ],
-                    "format": "date"
+                    "format": "date",
+                    "description": "Day of the rates."
                   },
                   "stale": {
                     "type": "boolean",
                     "examples": [
                       false
-                    ]
+                    ],
+                    "description": "True when it is older than it should be."
                   }
                 },
                 "required": [
                   "updatedAt",
                   "asOf",
                   "stale"
-                ]
+                ],
+                "description": "Exchange rates."
               }
             },
             "required": [
@@ -1260,10 +1316,11 @@
       },
       "CountryHistory": {
         "type": "object",
+        "description": "Every saved year of each statistic, for one country.",
         "properties": {
           "iso3": {
             "type": "string",
-            "description": "ISO 3166-1 alpha-3 code.",
+            "description": "3-letter country code.",
             "examples": [
               "VNM"
             ]
@@ -1293,10 +1350,12 @@
               "type": "object",
               "properties": {
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Name to show."
                 },
                 "unit": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "What the values count."
                 },
                 "points": {
                   "type": "array",
@@ -1326,18 +1385,21 @@
       },
       "StatHistory": {
         "type": "object",
+        "description": "One statistic for every country and year.",
         "properties": {
           "key": {
             "type": "string",
             "examples": [
               "life"
-            ]
+            ],
+            "description": "Short name of the statistic."
           },
           "name": {
             "type": "string",
             "examples": [
               "Life expectancy"
-            ]
+            ],
+            "description": "Name to show."
           },
           "from": {
             "type": [
@@ -1346,7 +1408,8 @@
             ],
             "examples": [
               2000
-            ]
+            ],
+            "description": "First year."
           },
           "to": {
             "type": [
@@ -1355,7 +1418,8 @@
             ],
             "examples": [
               2024
-            ]
+            ],
+            "description": "Last year."
           },
           "values": {
             "type": "object",
@@ -1390,6 +1454,7 @@
       },
       "News": {
         "type": "object",
+        "description": "Live headlines for a country.",
         "properties": {
           "scope": {
             "type": "string",
@@ -1412,14 +1477,16 @@
                   "type": "string",
                   "examples": [
                     "Headline text"
-                  ]
+                  ],
+                  "description": "The headline."
                 },
                 "url": {
                   "type": "string",
                   "examples": [
                     "https://news.google.com/rss/articles/abc"
                   ],
-                  "format": "uri"
+                  "format": "uri",
+                  "description": "Link to the story."
                 },
                 "domain": {
                   "type": "string",
@@ -1443,7 +1510,8 @@
                   "examples": [
                     "2026-12-25T02:33:17.000Z"
                   ],
-                  "format": "date-time"
+                  "format": "date-time",
+                  "description": "When it was published."
                 }
               },
               "required": [
@@ -1459,7 +1527,8 @@
             "examples": [
               "2026-12-25T02:33:17.000Z"
             ],
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When it was last fetched."
           },
           "stale": {
             "type": "boolean",
@@ -1478,10 +1547,11 @@
       },
       "Capital": {
         "type": "object",
+        "description": "The capital city card.",
         "properties": {
           "iso3": {
             "type": "string",
-            "description": "ISO 3166-1 alpha-3 code.",
+            "description": "3-letter country code.",
             "examples": [
               "VNM"
             ]
@@ -1497,13 +1567,15 @@
             "type": "string",
             "examples": [
               "Hanoi"
-            ]
+            ],
+            "description": "Name of the capital."
           },
           "country": {
             "type": "string",
             "examples": [
               "Vietnam"
-            ]
+            ],
+            "description": "Country name."
           },
           "latLon": {
             "type": [
@@ -1534,7 +1606,8 @@
                 "type": "string",
                 "examples": [
                   "Hanoi"
-                ]
+                ],
+                "description": "Title of the Wikipedia page."
               },
               "description": {
                 "type": [
@@ -1543,7 +1616,8 @@
                 ],
                 "examples": [
                   "Capital city of Vietnam"
-                ]
+                ],
+                "description": "A few words about the city."
               },
               "extract": {
                 "type": [
@@ -1552,7 +1626,8 @@
                 ],
                 "examples": [
                   "Hanoi is the capital of Vietnam."
-                ]
+                ],
+                "description": "Short summary."
               },
               "image": {
                 "type": [
@@ -1567,26 +1642,30 @@
                     ],
                     "examples": [
                       "https://upload.wikimedia.org/hanoi.jpg"
-                    ]
+                    ],
+                    "description": "Address of the photo."
                   },
                   "width": {
                     "type": "integer",
                     "examples": [
                       320
-                    ]
+                    ],
+                    "description": "In pixels."
                   },
                   "height": {
                     "type": "integer",
                     "examples": [
                       213
-                    ]
+                    ],
+                    "description": "In pixels."
                   }
                 },
                 "required": [
                   "url",
                   "width",
                   "height"
-                ]
+                ],
+                "description": "Photo of the city."
               },
               "url": {
                 "type": [
@@ -1595,37 +1674,43 @@
                 ],
                 "examples": [
                   "https://en.wikipedia.org/wiki/Hanoi"
-                ]
+                ],
+                "description": "Link to the Wikipedia page."
               },
               "population": {
                 "type": "integer",
                 "examples": [
                   8435700
-                ]
+                ],
+                "description": "Number of people."
               },
               "populationYear": {
                 "type": "integer",
                 "examples": [
                   2019
-                ]
+                ],
+                "description": "Year of that number."
               },
               "elevationM": {
                 "type": "integer",
                 "examples": [
                   19
-                ]
+                ],
+                "description": "Height above the sea, in metres."
               },
               "areaKm2": {
                 "type": "number",
                 "examples": [
                   3358.6
-                ]
+                ],
+                "description": "Square kilometres."
               },
               "founded": {
                 "type": "string",
                 "examples": [
                   "1010"
-                ]
+                ],
+                "description": "Founding year."
               }
             },
             "required": [
@@ -1641,7 +1726,8 @@
             "examples": [
               "2026-12-25T02:33:17.000Z"
             ],
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When it was last fetched."
           },
           "stale": {
             "type": "boolean",
@@ -1664,6 +1750,7 @@
       },
       "Weather": {
         "type": "object",
+        "description": "Current weather at the capital.",
         "properties": {
           "weather": {
             "type": "object",
@@ -1675,7 +1762,8 @@
                 ],
                 "examples": [
                   "Hanoi"
-                ]
+                ],
+                "description": "Name of the capital."
               },
               "atCapital": {
                 "type": "boolean",
@@ -1701,7 +1789,8 @@
                 ],
                 "examples": [
                   24.3
-                ]
+                ],
+                "description": "Degrees Celsius."
               },
               "feelsLikeC": {
                 "type": [
@@ -1710,7 +1799,8 @@
                 ],
                 "examples": [
                   25.1
-                ]
+                ],
+                "description": "Degrees Celsius."
               },
               "humidityPct": {
                 "type": [
@@ -1719,7 +1809,8 @@
                 ],
                 "examples": [
                   78
-                ]
+                ],
+                "description": "Percent."
               },
               "windKmh": {
                 "type": [
@@ -1728,7 +1819,8 @@
                 ],
                 "examples": [
                   9.4
-                ]
+                ],
+                "description": "Kilometres an hour."
               },
               "weatherCode": {
                 "type": [
@@ -1747,7 +1839,8 @@
                 ],
                 "examples": [
                   true
-                ]
+                ],
+                "description": "Daytime there."
               },
               "utcOffsetSec": {
                 "type": [
@@ -1756,7 +1849,8 @@
                 ],
                 "examples": [
                   25200
-                ]
+                ],
+                "description": "Seconds ahead of UTC."
               },
               "timezone": {
                 "type": [
@@ -1765,14 +1859,16 @@
                 ],
                 "examples": [
                   "Asia/Bangkok"
-                ]
+                ],
+                "description": "Time zone name."
               },
               "fetchedAt": {
                 "type": "string",
                 "examples": [
                   "2026-12-25T02:33:17.000Z"
                 ],
-                "format": "date-time"
+                "format": "date-time",
+                "description": "When it was last fetched."
               },
               "stale": {
                 "type": "boolean",
@@ -1796,7 +1892,8 @@
               "timezone",
               "fetchedAt",
               "stale"
-            ]
+            ],
+            "description": "The reading."
           }
         },
         "required": [
@@ -1805,12 +1902,14 @@
       },
       "Health": {
         "type": "object",
+        "description": "Whether the service is up.",
         "properties": {
           "ok": {
             "type": "boolean",
             "examples": [
               true
-            ]
+            ],
+            "description": "True when all is well."
           },
           "database": {
             "type": "string",
@@ -1820,7 +1919,8 @@
             "enum": [
               "up",
               "down"
-            ]
+            ],
+            "description": "Can the database be reached."
           },
           "lastSuccess": {
             "type": "object",

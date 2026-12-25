@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark-mode">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,13 +7,27 @@
   <meta name="description" content="The Living World Map API: country facts, statistics since 2000, weather, headlines and capitals. Try every route in the browser.">
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <meta name="theme-color" content="#061a2a">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
 <body>
-<header class="bar">
-  <a href="/"><img src="/logo.svg" alt="" width="28" height="28">Living World Map</a>
-  <a href="/openapi.json">openapi.json</a>
+<header class="hero">
+  <nav class="bar">
+    <a href="/"><img src="/logo.svg" alt="" width="28" height="28">Back to the map</a>
+    <a href="/openapi.json">openapi.json</a>
+  </nav>
+  <h1>Living World Map API</h1>
+  <p>Country facts, statistics since 2000, weather, headlines and capital cities, as JSON. Open a route below and press Execute to try it.</p>
+  <ul class="chips">
+    <li>No key needed</li>
+    <li>Countries by 3-letter code, like <code>VNM</code></li>
+    <li>Read-only</li>
+  </ul>
 </header>
-<main id="docs"></main>
+<main>
+  <h2>Routes</h2>
+  <div id="docs"></div>
+</main>
 <script type="module" src="./docs.js"></script>
 </body>
 </html>

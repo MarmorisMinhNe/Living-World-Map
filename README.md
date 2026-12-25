@@ -30,7 +30,7 @@
 
 </div>
 
-**Contents:** [Features](#features) · [How it works](#how-it-works) · [API](#api) · [History mode](#history-mode-empires-through-time) · [Run it on your computer](#run-it-on-your-computer) · [Deploy to Vercel](#deploy-to-vercel) · [Database](#database) · [Folders](#folders) · [Data and credits](#data-and-credits)
+**Contents:** [Features](#features) · [How it works](#how-it-works) · [Tests and quality](#tests-and-quality) · [API](#api) · [History mode](#history-mode-empires-through-time) · [Run it on your computer](#run-it-on-your-computer) · [Deploy to Vercel](#deploy-to-vercel) · [Database](#database) · [Folders](#folders) · [Data and credits](#data-and-credits)
 
 ## Features
 
@@ -75,14 +75,21 @@ The browser gets its data only from our own server. The server saves what it fet
 | Frontend (`client/`) | JavaScript, Vite, D3, Canvas |
 | Backend (`src/`) | JavaScript, Node.js, Express 5 |
 | Database (`db/`) | MySQL via Knex and `mysql2`; TiDB Cloud in production |
-| API docs (`client/docs/`) | OpenAPI 3.1, Swagger UI |
+| API docs (`client/docs/`) | OpenAPI 3.1, Swagger UI with our own colours and field tables |
 | Daily refresh | Vercel Cron calling `/api/cron/refresh` |
 | Tests (`test/`) | Vitest and Supertest, run on every push by GitHub Actions |
 | Hosting | Vercel, with the domain and its DNS at Cloudflare |
 
+## Tests and quality
+
+- **Tests:** GitHub runs every test on each push, against a real MySQL database. The badge at the top shows the result of the latest run.
+- **Lighthouse:** Google's page checker, which scores a page from 0 to 100. *Accessibility* is how well it works for everyone, such as people using a screen reader. *Best practices* covers safe, up-to-date code. The badges are the scores of the map page, measured on a production build in December 2026.
+
 ## API
 
 A read-only JSON API that needs no key. **[Open the API docs][docs]** to read every field and try each route in the browser, or load [`openapi.json`](client/public/openapi.json) into Postman or another tool.
+
+<a href="https://www.terradiscovery.dev/docs/"><img src="docs/images/api-docs.jpg" alt="The API docs page: every route on a deep blue page" width="820"></a>
 
 ```bash
 curl https://www.terradiscovery.dev/api/countries/VNM/weather
@@ -172,19 +179,77 @@ No internet? `node test/mock-sources.js` starts a fake version of the data sourc
 
 ## Database
 
-Eleven tables, keyed on the 3-letter ISO code (`VNM`). See `db/migrations/` for the exact columns.
+Eleven tables in three groups. Everything about a country hangs off its 3-letter code, `iso3`. The diagram shows the main columns; [`db/schema.sql`](db/schema.sql) has them all.
 
-| Table | Holds | Refreshed |
+```mermaid
+erDiagram
+  countries ||--o{ country_borders : "has neighbours"
+  countries ||--o{ country_currencies : uses
+  currencies ||--o{ country_currencies : "used in"
+  currencies ||..o{ exchange_rates : "has a daily rate"
+  countries ||--o{ indicator_values : has
+  indicators ||--o{ indicator_values : describes
+  countries ||--o| weather_current : "has latest"
+  countries ||--o| news_cache : "has latest"
+  countries ||--o| capital_cache : "has latest"
+
+  countries {
+    char iso3 PK
+    varchar name
+    varchar capital
+    varchar region
+    bigint population
+  }
+  currencies {
+    char code PK
+    varchar name
+    varchar symbol
+  }
+  exchange_rates {
+    char currency_code PK
+    date as_of_date PK
+    double rate_per_usd
+  }
+  indicators {
+    varchar code PK
+    varchar key UK
+    varchar name
+    varchar unit
+  }
+  indicator_values {
+    char iso3 PK, FK
+    varchar indicator_code PK, FK
+    smallint year PK
+    double value
+  }
+```
+
+**Country facts,** refreshed when older than 7 days
+
+| Table | Holds |
+| --- | --- |
+| `countries` | Names, capital, region, area, languages, flag, calling code |
+| `currencies` | Name and symbol of each currency |
+| `country_currencies` | Which country uses which currency |
+| `country_borders` | Land neighbours |
+
+**Numbers over time,** refreshed daily
+
+| Table | Holds |
+| --- | --- |
+| `indicators` | The six World Bank statistics and their units |
+| `indicator_values` | One value per country, statistic and year since 2000 |
+| `exchange_rates` | One rate per currency per day, against the US dollar |
+
+**Saved copies,** fetched when someone opens a country
+
+| Table | Holds | Kept for |
 | --- | --- | --- |
-| `countries` | Facts: names, capital and its coordinates, region, area, languages, flag, calling code | When older than 7 days |
-| `currencies`, `country_currencies` | Currencies and which countries use them | With the facts |
-| `country_borders` | Land neighbours | With the facts |
-| `indicators`, `indicator_values` | Six World Bank statistics, every year since 2000 kept | Daily (last 5 years); full history on seed |
-| `exchange_rates` | Rate per US dollar, one row per currency per day | Daily |
-| `weather_current` | Latest weather per country | On request, every 15 minutes at most |
-| `news_cache` | Latest headlines per country | On request, every 30 minutes at most |
-| `capital_cache` | Capital city facts from Wikipedia and Wikidata | On request, once a week at most |
-| `source_fetches` | Log of every call to an outside source | Every call |
+| `weather_current` | Latest weather | 15 minutes |
+| `news_cache` | Latest headlines | 30 minutes |
+| `capital_cache` | Capital city facts from Wikipedia and Wikidata | 1 week |
+
+The eleventh table, `source_fetches`, logs every call to an outside source.
 
 ## Folders
 
@@ -240,26 +305,26 @@ The bundled `data/countries-fallback.json` (from [mledoze/countries](https://git
 
 The picked country can be shown in its plain colour, with its flag, or as **Nature** (the switch at the bottom left). Nature draws mountains, forests, deserts, fields, wetlands, rivers, lakes and the highest peak inside the country, from `client/public/nature/` (one small file per country plus `water.json`). `scripts/build-nature.mjs` makes those files from Natural Earth regions, peaks, rivers and lakes (public domain) and the Köppen-Geiger climate map 1986-2010 (Rubel et al. 2016, via [kgcpy](https://github.com/cwru-sdle/kgcpy)); run `node scripts/build-nature.mjs` again only if you change the map shapes.
 
-<!-- Badges and addresses. If the address changes, update it in [demo], [docs] and [badge-demo] here, and in the curl example under "API". -->
+<!-- Badges and addresses. If the address changes, update it in [demo], [docs] and [badge-demo] here, and in the picture link and curl example under "API". -->
 [demo]: https://www.terradiscovery.dev
 [docs]: https://www.terradiscovery.dev/docs/
 [source]: https://github.com/MarmorisMinhNe/Living-World-Map
 [tests]: https://github.com/MarmorisMinhNe/Living-World-Map/actions/workflows/test.yml
 
-[badge-demo]: https://img.shields.io/badge/live_demo-terradiscovery.dev-2f6f4f?style=for-the-badge&logo=googlechrome&logoColor=white
-[badge-docs]: https://img.shields.io/badge/api_docs-Swagger_UI-85ea2d?style=for-the-badge&logo=swagger&logoColor=white
-[badge-source]: https://img.shields.io/badge/source-GitHub-181717?style=for-the-badge&logo=github&logoColor=white
-[badge-tests]: https://img.shields.io/github/actions/workflow/status/MarmorisMinhNe/Living-World-Map/test.yml?branch=main&label=tests&logo=vitest&logoColor=white
-[badge-a11y]: https://img.shields.io/badge/Lighthouse_accessibility-100-2f6f4f?logo=lighthouse&logoColor=white
-[badge-practices]: https://img.shields.io/badge/Lighthouse_best_practices-100-2f6f4f?logo=lighthouse&logoColor=white
-[badge-countries]: https://img.shields.io/badge/countries-250-c1633c
-[badge-commit]: https://img.shields.io/github/last-commit/MarmorisMinhNe/Living-World-Map?color=4a6fa5
-[badge-language]: https://img.shields.io/github/languages/top/MarmorisMinhNe/Living-World-Map?color=d9a52b
-[badge-vite]: https://img.shields.io/badge/Vite-6-1e1e2e?logo=vite
-[badge-d3]: https://img.shields.io/badge/D3-7-2a1c10?logo=d3
-[badge-node]: https://img.shields.io/badge/Node.js-20+-1a2b1a?logo=nodedotjs
-[badge-express]: https://img.shields.io/badge/Express-5-1c1c1c?logo=express&logoColor=white
-[badge-mysql]: https://img.shields.io/badge/MySQL-8-10283a?logo=mysql&logoColor=white
-[badge-tidb]: https://img.shields.io/badge/TiDB_Cloud-production-3a1015?logo=tidb
-[badge-vercel]: https://img.shields.io/badge/Vercel-hosting-000000?logo=vercel&logoColor=white
-[badge-cloudflare]: https://img.shields.io/badge/Cloudflare-DNS-3a2410?logo=cloudflare
+[badge-demo]: https://img.shields.io/badge/live_demo-terradiscovery.dev-177a50?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=0b2a40
+[badge-docs]: https://img.shields.io/badge/api_docs-Swagger_UI-1b6ca8?style=for-the-badge&logo=swagger&logoColor=white&labelColor=0b2a40
+[badge-source]: https://img.shields.io/badge/source-GitHub-14507a?style=for-the-badge&logo=github&logoColor=white&labelColor=0b2a40
+[badge-tests]: https://img.shields.io/github/actions/workflow/status/MarmorisMinhNe/Living-World-Map/test.yml?branch=main&label=tests&logo=vitest&logoColor=white&labelColor=0b2a40
+[badge-a11y]: https://img.shields.io/badge/Lighthouse_accessibility-100-177a50?logo=lighthouse&logoColor=white&labelColor=0b2a40
+[badge-practices]: https://img.shields.io/badge/Lighthouse_best_practices-100-177a50?logo=lighthouse&logoColor=white&labelColor=0b2a40
+[badge-countries]: https://img.shields.io/badge/countries-250-1b6ca8?labelColor=0b2a40
+[badge-commit]: https://img.shields.io/github/last-commit/MarmorisMinhNe/Living-World-Map?color=1b6ca8&labelColor=0b2a40
+[badge-language]: https://img.shields.io/github/languages/top/MarmorisMinhNe/Living-World-Map?color=1b6ca8&labelColor=0b2a40
+[badge-vite]: https://img.shields.io/badge/Vite-6-14507a?logo=vite&logoColor=white&labelColor=0b2a40
+[badge-d3]: https://img.shields.io/badge/D3-7-14507a?logo=d3&logoColor=white&labelColor=0b2a40
+[badge-node]: https://img.shields.io/badge/Node.js-20+-14507a?logo=nodedotjs&logoColor=white&labelColor=0b2a40
+[badge-express]: https://img.shields.io/badge/Express-5-14507a?logo=express&logoColor=white&labelColor=0b2a40
+[badge-mysql]: https://img.shields.io/badge/MySQL-8-14507a?logo=mysql&logoColor=white&labelColor=0b2a40
+[badge-tidb]: https://img.shields.io/badge/TiDB_Cloud-production-14507a?logo=tidb&logoColor=white&labelColor=0b2a40
+[badge-vercel]: https://img.shields.io/badge/Vercel-hosting-14507a?logo=vercel&logoColor=white&labelColor=0b2a40
+[badge-cloudflare]: https://img.shields.io/badge/Cloudflare-DNS-14507a?logo=cloudflare&logoColor=white&labelColor=0b2a40
