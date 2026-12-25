@@ -134,6 +134,8 @@ The **History** button opens an empire on the globe. Rome is the first: drag the
 
 **Japan** is the fourth (540 to 1945, epilogue to today), told in 5 eras and 26 events. The **Warring States** switch colours each old province by the clan that mainly held it, and the colours change hands year by year from 1467 to 1602 (it is approximate: many provinces were shared). While Japan was closed to the world (1641–1853) the rest of the globe goes dark by itself, and four glowing gates mark the places where outsiders could still trade. From 1868 five colours separate the home islands, the lands on the edge, colonies, wartime occupation, and French Indochina with Japanese troops inside. Its panel is a light paper scroll with Hokusai's Great Wave.
 
+**China** is the fifth (1600 BC to today), told in 7 eras and 26 events. China keeps breaking apart and joining up again, so that is what the map shows. When one dynasty holds the heartland the land is gold, with the dynasty's name in big letters; lands beyond it that were ruled from China are teal. When it breaks, every state has its own colour and name, from the seven Warring States to the Three Kingdoms, the Song and the Jin. A strip above the slider shows the whole pattern: gold for one China, striped for many. From 1950 Taiwan has its own colour. Its panel is ink black and gold with a dragon from Chen Rong's *Nine Dragons* (1244).
+
 | File | What it is |
 | --- | --- |
 | `client/src/history/rome.js` | **The words.** Eras, events, people, rulers, capitals. Every era and event has factual text in `note` (and `legacy` for eras); a new one left empty shows a dashed "Still to write" box |
@@ -141,13 +143,15 @@ The **History** button opens an empire on the globe. Rome is the first: drag the
 | `client/src/history/britain.js`, `independence.js` | **Britain's words:** eras, events, the colour `legend`, and the countries that left with their year and story (`flags`) |
 | `client/src/history/japan.js` | **Japan's words:** eras, events, the colour `legend`, the four trading gates (`doors`) and the countries with Japanese troops inside (`hosted`) |
 | `client/src/history/sengoku.js`, `client/public/history/japan-clans.json` | The Warring States: the clans, and who held each province from which year. The province shapes are merged from today's municipalities ([jpn-atlas](https://www.npmjs.com/package/jpn-atlas), from Global Map Japan by the Geospatial Information Authority of Japan) with `scripts/build-clans.py` |
+| `client/src/history/china.js` | **China's words:** eras, events, the colour of every state, the dynasty names (`dynasties`) and the one-or-many strip (`pulse`) |
 | `client/src/history/history.js` | The mode itself: slider, play, cards, visitor notes, drawing on the globe, and each empire's panel art (`ART`) |
 | `client/src/history/model.js` | The sums (which border is in force, share ranges, people today), tested in `test/history.test.js` |
-| `client/public/history/rome-borders.json`, `greece-borders.json`, `britain-borders.json`, `japan-borders.json` | Borders made by `node scripts/build-history.mjs` (one empire: `--only greece`) from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (Seshat Global History Databank, CC BY 4.0). Run it again only to add an empire or change the detail |
+| `client/public/history/rome-borders.json`, `greece-borders.json`, `britain-borders.json`, `japan-borders.json`, `china-borders.json` | Borders made by `node scripts/build-history.mjs` (one empire: `--only greece`) from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (Seshat Global History Databank, CC BY 4.0). Run it again only to add an empire or change the detail |
 | `client/src/history/roman-art.js`, `client/public/history/art/caesar-bust.webp` | Rome's panel look: green laurels and the Greek-key band (SVG), and Caesar's bust, cut out from the Met's public-domain photo of Andrea Ferrucci's *Julius Caesar* (about 1512–14) |
 | `client/src/history/greek-art.js`, `client/public/history/art/david-head-v2.webp` | Greece's vase look: the head of Michelangelo's *David* (cut out like Caesar), the black Greek-key band, and the black medallions of myth cards (SVG). The laurels are Rome's green ones |
 | `client/src/history/british-art.js`, `client/public/history/art/penny-black.webp` | Britain's look: the Penny Black stamp of 1840 (public domain, Wikimedia Commons) on a header with a perforated edge |
 | `client/src/history/japanese-art.js`, `client/public/history/art/great-wave.webp` | Japan's look: Hokusai's *Under the Wave off Kanagawa*, about 1830–32 (public domain, Wikimedia Commons), and a red name seal |
+| `client/src/history/chinese-art.js`, `client/public/history/art/ink-dragon.webp` | China's look: one of Chen Rong's *Nine Dragons*, 1244, Museum of Fine Arts, Boston (public domain, Wikimedia Commons), and a red name seal |
 
 ## Run it on your computer
 

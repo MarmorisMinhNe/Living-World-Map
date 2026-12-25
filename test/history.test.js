@@ -4,6 +4,7 @@ import { ROME } from '../client/src/history/rome.js';
 import { GREECE } from '../client/src/history/greece.js';
 import { BRITAIN } from '../client/src/history/britain.js';
 import { JAPAN } from '../client/src/history/japan.js';
+import { CHINA } from '../client/src/history/china.js';
 import { SENGOKU } from '../client/src/history/sengoku.js';
 import fs from 'node:fs';
 import { areaOf, coverShares, simplifyRing, toEqualArea } from '../scripts/history-geo.mjs';
@@ -246,5 +247,59 @@ describe('Border geometry for the build script', () => {
     const cover = coverShares({ type: 'Polygon', coordinates: square(0, 0, 5, 10) }, [country]);
     expect(cover.X).toBeGreaterThan(0.45); expect(cover.X).toBeLessThan(0.55);
     expect(coverShares({ type: 'Polygon', coordinates: square(20, 20, 30, 30) }, [country])).toEqual({});
+  });
+});
+
+describe('China data', () => {
+  const okLL = (ll) => Math.abs(ll[0]) <= 90 && Math.abs(ll[1]) <= 180;
+  const borders = JSON.parse(fs.readFileSync(new URL('../client/public/history/china-borders.json', import.meta.url), 'utf8'));
+  const namesIn = (year) => new Set(snapshotAt(borders, year).shapes.map((i) => borders.shapes[i].name));
+  it('puts every event inside its era, with a place, a fact and a story', () => {
+    expect(new Set(CHINA.events.map((e) => e.id)).size).toBe(CHINA.events.length);
+    expect(CHINA.events.length).toBe(26);
+    for (const ev of CHINA.events) {
+      expect(eraAt(CHINA.eras, ev.year).id, `${ev.id} (${ev.year}) should fall in ${ev.era}`).toBe(ev.era);
+      expect(okLL(ev.ll), ev.id).toBe(true);
+      expect(ev.fact && ev.where, ev.id).toBeTruthy();
+      expect(ev.note.length, ev.id).toBeGreaterThan(80);
+      for (const r of ev.routes || []) expect(r.length >= 2 && r.every(okLL), ev.id).toBe(true);
+    }
+  });
+  it('has eras that join up and a slider that covers them all', () => {
+    CHINA.eras.forEach((e, i) => {
+      if (i) expect(e.from).toBe(CHINA.eras[i - 1].to + 1);
+      expect(eraAt(CHINA.eras, e.year)).toBe(e);
+      expect(e.note.length > 80 && e.legacy.length > 80 && e.gained && e.paid, e.id).toBeTruthy();
+    });
+    expect(CHINA.scale.reduce((t, g) => t + g.share, 0)).toBeCloseTo(1);
+    CHINA.scale.forEach((g, i) => { if (i) expect(g.from).toBe(CHINA.scale[i - 1].to); });
+    expect([CHINA.scale[0].from, CHINA.scale.at(-1).to]).toEqual([CHINA.from, CHINA.to]);
+  });
+  it('knows who was in charge, and has a border, every single year', () => {
+    for (let y = CHINA.from; y <= CHINA.to; y++) {
+      expect(rulersAt(CHINA.rulers, y).length, String(y)).toBeGreaterThan(0);
+      expect(snapshotAt(borders, y), String(y)).toBeTruthy();
+    }
+  });
+  it('has a colour for every name on the map', () => {
+    for (const s of borders.shapes) expect(CHINA.shapeColors[s.name], s.name).toBeTruthy();
+  });
+  it('shows one China in gold with its dynasty, and many in the striped years', () => {
+    CHINA.pulse.forEach(([a], i) => { if (i) expect(a).toBe(CHINA.pulse[i - 1][1] + 1); });
+    expect([CHINA.pulse[0][0], CHINA.pulse.at(-1)[1]]).toEqual([CHINA.from, CHINA.to]);
+    for (const [a, b, one] of CHINA.pulse) {
+      for (const y of [a, Math.round((a + b) / 2), b]) {
+        if (one) { expect(namesIn(y).has('All of China'), String(y)).toBe(true); expect(CHINA.dynasties.some(([f, t]) => y >= f && y <= t), String(y)).toBe(true); }
+        else if (y < 1912) expect(namesIn(y).has('All of China'), String(y)).toBe(false);
+      }
+    }
+  });
+  it('puts the three kingdoms, the Trưng sisters and Taiwan where they belong', () => {
+    expect(namesIn(235)).toEqual(new Set(['Wei', 'Shu', 'Wu']));
+    expect(namesIn(41).has('Trưng sisters')).toBe(true);
+    expect(namesIn(44).has('Trưng sisters')).toBe(false);
+    expect(namesIn(1949).has('Taiwan')).toBe(false);
+    expect(namesIn(1950).has('Taiwan')).toBe(true);
+    expect(snapshotAt(borders, 1860).shapes.some((i) => borders.shapes[i].name === 'Taiping')).toBe(true);
   });
 });

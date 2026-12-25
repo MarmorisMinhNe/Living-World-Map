@@ -12,7 +12,7 @@
  * Run once: node scripts/build-history.mjs            (downloads Cliopatria into .cache/history the first time)
  *       or: node scripts/build-history.mjs <path to cliopatria.geojson>
  *  one only: node scripts/build-history.mjs --only greece
- * The words, eras and events are not made here: they are hand-written in client/src/history/rome.js, greece.js, britain.js and japan.js.
+ * The words, eras and events are not made here: they are hand-written in client/src/history/rome.js, greece.js, britain.js, japan.js and china.js.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -156,7 +156,131 @@ const EMPIRES = {
       ].map(([name, from, to, polys, hosted]) => ({ name, from, to, polys, hosted }));
     },
   },
+  /* China: gold is whoever ruled all of it, teal is the land beyond the old heartland (here: outside the Ming borders
+     of 1468), and in the divided times every state has its own name (its colour is in china.js). */
+  china: china(),
 };
+
+function china() {
+  const G = 'All of China', EDGE = 'Lands on the edge', KHAN = 'Rest of the Mongol Empire', SMALL = 'Small states';
+  /* dynasties that held the whole heartland, and in which years */
+  const whole = {
+    'Shang Dynasty': [-1600, -1046], 'Zhou Dynasty': [-1045, -771], 'Qin Dynasty': [-221, -207], 'Han Dynasty': [-202, 206], 'Xin Dynasty': [6, 29],
+    'Western Jin': [280, 303], 'Sui Dynasty': [589, 617], 'Tang Dynasty': [618, 906], 'Mongol Empire': [1279, 1293], 'Yuan Dynasty': [1294, 1367],
+    'Ming Dynasty': [1368, 1644], 'Qing Dynasty': [1645, 1911], 'Republic of China': [1912, 1949], 'Empire of China': [1916, 1916], Kuomintang: [1928, 1929],
+    "People's Republic of China": [1950, 2024],
+  };
+  /* states of the divided times: years, and the name on the map if it is not the same */
+  const state = {
+    Qin: [-770, -222], Chu: [-770, -224], Qi: [-770, -222], Yan: [-770, -223], Zhao: [-404, -226], Wei: [-404, -226], Han: [-404, -231], Jin: [-770, -405],
+    Wu: [-770, -474], Yue: [-500, -334], 'Eastern Zhou': [-770, -257, 'Zhou'], Song: [-770, -285], 'Western Chu': [-206, -203, 'Chu'], 'Hán': [-206, -203, 'Han'],
+    'Trưng sisters': [40, 43], 'Cao Wei': [220, 264, 'Wei'], 'Shu Han': [221, 262, 'Shu'], 'Eastern Wu': [207, 279, 'Wu'],
+    'Former Zhao': [306, 336], 'Cheng Han': [306, 346], 'Former Liang': [324, 377], 'Later Zhao': [319, 352], 'Former Yan': [337, 370], 'Former Qin': [353, 393],
+    'Later Yan': [387, 409], 'Later Qin': [387, 416], 'Western Qin': [387, 438], 'Western Yan': [387, 393], 'Later Liang': [387, 403], 'Northern Liang': [397, 440],
+    'Southern Liang': [397, 413], 'Southern Yan': [402, 409], 'Northern Yan': [410, 438], Xia: [407, 431],
+    'Northern Wei': [386, 533], 'Eastern Wei': [534, 549], 'Western Wei': [534, 556], 'Northern Qi': [550, 576], 'Northern Zhou': [557, 588], 'Sui Dynasty': [587, 588, 'Sui'],
+    'Liu Song Dynasty': [420, 478, 'Liu Song'], 'Southern Qi': [479, 501], 'Liang Dynasty': [502, 556, 'Liang'], 'Chen Dynasty': [557, 588, 'Chen'],
+    'Later Liang Dynasty': [907, 922, 'Later Liang'], 'Former Jin': [907, 922, 'Jin'], 'Later Tang': [923, 935], 'Later Jin': [907, 946], 'Later Han': [947, 959], 'Later Zhou': [951, 960],
+    'Former Shu': [907, 925], 'Later Shu': [934, 979], 'Southern Han': [907, 979], 'Southern Wu': [907, 959], 'Southern Tang': [937, 979], Wuyue: [907, 979],
+    Min: [907, 946], 'Southern Chu': [907, 959], Jingnan: [907, 969], 'Northern Han': [951, 979],
+    'Liao Dynasty': [907, 1125, 'Liao'], 'Western Xia': [990, 1226], 'Great Jin': [1115, 1235, 'Jin'], 'Northern Song': [960, 1126, 'Song'], 'Southern Song': [1127, 1278, 'Song'], 'Mongol Empire': [1206, 1278, 'Mongols'],
+    'Later Jin Dynasty': [1616, 1644, 'Manchus'], 'Shun Dynasty': [1632, 1644, 'Rebels'], 'Southern Ming': [1645, 1682],
+    'Taiping Heavenly Kingdom': [1853, 1864, 'Taiping'], 'Panthay Rebellion': [1856, 1872, 'Yunnan rebels'],
+    Kuomintang: [1917, 1927, 'Rival warlords'], 'Chinese Communists': [1928, 1931, 'Communists'], 'Communist Party of China': [1932, 1949, 'Communists'], 'Empire of Japan': [1931, 1945, 'Held by Japan'],
+  };
+  /* land that changed hands some years before the data says so: [last year of the old owner, new owner] */
+  const taken = {
+    'Later Han': [950, 'Later Zhou'], 'Later Zhou': [959, 'Song'], 'Southern Wu': [936, 'Southern Tang'], 'Later Shu': [965, 'Song'], 'Southern Han': [971, 'Song'],
+    'Southern Tang': [975, 'Song'], Jingnan: [963, 'Song'], Wuyue: [978, 'Song'], 'Northern Zhou': [580, 'Sui'], 'Liang Dynasty': [556, 'Chen'],
+  };
+  /* rows that start later than the dynasty did: { name: [first year in the data, real year] } */
+  const early = {
+    'Zhou Dynasty': [-1000, -1045], 'Qin Dynasty': [-218, -221], 'Trưng sisters': [43, 40], 'Tang Dynasty': [623, 618], 'Ming Dynasty': [1375, 1368], 'Southern Song': [1139, 1127],
+    'Shu Han': [224, 221], 'Later Zhao': [337, 319], 'Northern Wei': [387, 386], 'Northern Qi': [555, 550], 'Northern Zhou': [561, 557], 'Liu Song Dynasty': [426, 420],
+    'Southern Qi': [480, 479], 'Liang Dynasty': [510, 502], 'Chen Dynasty': [561, 557], Xia: [410, 407], 'Later Tang': [926, 923], 'Later Shu': [936, 934],
+    ...Object.fromEntries(['Later Liang Dynasty', 'Later Jin', 'Former Shu', 'Southern Han', 'Southern Wu', 'Wuyue', 'Min', 'Southern Chu', 'Liao Dynasty'].map((n) => [n, [911, 907]])),
+    "People's Republic of China": [1953, 1951],   // Tibet: 1951
+  };
+  const small = ['Teng', 'Chen', 'Wey', 'Cao', 'Lu', 'Zheng', 'Cai', 'Zhu', 'Xu', 'Zhongshan'];
+  /* 206-203 BC: what was left of the "Eighteen Kingdoms" between Liu Bang and Xiang Yu */
+  const eighteen = ['Qi Kingdom', 'Dai', 'Jiujiang', 'Jiaodong Kingdom', 'Linjiang', 'Sai', 'Liaodong', 'Kingdom of Henan', 'Yong', 'Yin', 'Changshan', 'Yan', 'Wei'];
+  let core = null, trung = null;
+  return {
+    rows: Object.fromEntries([...Object.keys(whole), ...Object.keys(state), ...small, ...eighteen].map((n) => [n, { label: n }])),
+    from: -1600, to: 2024,
+    detail: (row) => (row.Area > 5e6 ? 0.12 : row.Area > 1e6 ? 0.06 : 0.03),
+    prepare: (all) => {
+      const at = (name, year) => polygonsOf(simplifyShape(all.find((f) => f.properties.Name === name && f.properties.FromYear <= year && f.properties.ToYear >= year).geometry, 0.06, 0.004));
+      core = at('Ming Dynasty', 1468); trung = at('Trưng sisters', 43);
+    },
+    split: (p, polys, countryPolys) => {
+      const n = p.Name, out = [];
+      const add = (name, from, to, list, min = 2e-6) => {
+        const l = list.filter((q) => geoArea({ type: 'Polygon', coordinates: faceOut(q) }) > min);
+        if (from <= to && l.length) out.push({ name, from, to, polys: l.map(faceOut) });
+      };
+      const first = early[n]?.[0] === p.FromYear ? early[n][1] : p.FromYear === -750 ? -770 : p.FromYear;
+      /* the People's Republic row before Tibet ends when the next one now starts */
+      const last = n === "People's Republic of China" && p.ToYear === 1952 ? 1950 : n === 'Later Liang Dynasty' ? Math.min(p.ToYear, 922) : p.ToYear;
+      const clip = ([a, b]) => [Math.max(first, a), Math.min(last, b)];
+      /* gold inside the heartland, another colour outside it (slivers under 5,000 km2 come from the two coastlines) */
+      const goldAndEdge = (a, b, list, edge = EDGE) => {
+        if (a > b) return;
+        add(G, a, b, polygonClipping.intersection(list, core));
+        add(edge, a, b, polygonClipping.difference(list, core), 1.2e-4);
+      };
+      const centre = (poly) => geoCentroid({ type: 'Polygon', coordinates: faceOut(poly) });
+
+      if (small.includes(n) && last < -200) { add(SMALL, first, last, polys); return out; }
+      if (eighteen.includes(n) && first >= -208 && last <= -200) { add(SMALL, ...clip([-206, -203]), polys); return out; }
+      if (n === 'Qi Kingdom') return out;
+      /* Taiwan, governed separately since 1949 (the row of 1950-52 also holds Hainan, which was lost in 1950) */
+      if (n === 'Republic of China' && first >= 1950) { add('Taiwan', first, last, polys.filter((q) => centre(q)[0] > 118)); return out; }
+      /* what the data still calls "Han" in 224-237 is the middle Yangtze and the far south, which Wu held */
+      if (n === 'Han Dynasty' && first === 224) { add('Wu', first, last, polys); return out; }
+      if (n === 'Han Dynasty' && last > 206) { add('Wei', Math.max(207, first), last, polys); return out; }
+      if (n === 'Han Dynasty' && last >= 40 && first <= 43) {   // the Trung sisters' three years are cut out
+        goldAndEdge(first, Math.min(last, 39), polys);
+        goldAndEdge(Math.max(first, 40), Math.min(last, 43), polygonClipping.difference(polys, trung));
+        goldAndEdge(Math.max(first, 44), last, polys);
+        return out;
+      }
+      if (n === 'Western Jin') {   // the name stays the same in the data after the north was lost
+        add('Jin', first, Math.min(last, 279), polys);
+        goldAndEdge(...clip([280, 303]), polys);
+        add('Jin', Math.max(304, first), Math.min(419, last), polys);
+        return out;
+      }
+      if (n === 'Later Jin' && last < 930) { add('Jin', first, Math.min(last, 922), polys); return out; }   // the Jin of Shanxi, before it became the Later Tang
+      if (n === 'Southern Ming') {
+        for (const q of polys) {
+          const taiwan = centre(q)[0] > 119.8 && centre(q)[1] < 25.5;
+          add(taiwan ? 'Taiwan (Zheng family)' : first >= 1673 ? 'Rebel lords' : 'Southern Ming', first, last, [q]);
+        }
+        return out;
+      }
+      if (n === 'Communist Party of China') {
+        /* in 1938-39 the data counts Xinjiang, which had a warlord close to Moscow, with the Communists, and then leaves it blank to 1942 */
+        const west = polys.filter((q) => centre(q)[0] < 97);
+        if (west.length && first === 1938) add('Xinjiang (own warlord)', 1938, 1942, west);
+        add('Communists', first, last, polys.filter((q) => !west.includes(q)));
+        return out;
+      }
+      if (n === 'Empire of Japan') { add('Held by Japan', ...clip(state[n]), polygonClipping.intersection(polys, countryPolys('156'))); return out; }
+
+      if (whole[n]) {
+        const [a, b] = clip(whole[n]);
+        if (n === "People's Republic of China") add(G, a, b, polys);
+        else goldAndEdge(a, b, polys, n === 'Mongol Empire' ? KHAN : EDGE);
+      }
+      if (state[n]) {
+        const [a, b] = clip(state[n]), name = state[n][2] || n, t = taken[n];
+        if (t) { add(name, a, Math.min(b, t[0]), polys); add(t[1], Math.max(a, t[0] + 1), b, polys); } else add(name, a, b, polys);
+      }
+      return out;
+    },
+  };
+}
 
 /* Split one row into its kinds of land (E.part). Returns [{ name, from, to, polys }]. */
 function splitRow(E, p, polys, countryPolys) {
@@ -215,6 +339,7 @@ async function main() {
   const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
   for (const [id, E] of Object.entries(EMPIRES)) {
     if (only && id !== only) continue;
+    E.prepare?.(all);
     const rows = all.filter((f) => f.properties.Type === 'POLITY' && E.rows[f.properties.Name] && f.properties.ToYear >= E.from && f.properties.FromYear <= E.to && !E.skip?.(f.properties))
       .sort((a, b) => a.properties.FromYear - b.properties.FromYear);
     console.log(`${id}: ${rows.length} rows`);
@@ -226,9 +351,9 @@ async function main() {
       const geometry = simplifyShape(row.geometry, E.detail(p), 0.004);
       if (!geometry) continue;
       geometry.coordinates = geometry.coordinates.map(faceOut);
-      if (E.part) {
+      if (E.part || E.split) {
         const whole = geoArea(geometry);
-        for (const g of splitRow(E, p, geometry.coordinates, (id) => countries.find((c) => c.id === id).lonlat)) {
+        for (const g of (E.split || ((q, r, c) => splitRow(E, q, r, c)))(p, geometry.coordinates, (id) => countries.find((c) => c.id === id).lonlat)) {
           const part = { type: 'MultiPolygon', coordinates: g.polys };
           const area = Math.round((p.Area * geoArea(part)) / whole / 1000) * 1000;
           /* most pieces stay the same from one row to the next: one longer entry instead of a copy */

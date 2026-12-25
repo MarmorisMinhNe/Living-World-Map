@@ -317,3 +317,37 @@ body .top{width:min(620px,calc(100% - 32px))}
   .histpick{left:8px;right:8px;transform:none;max-width:none;bottom:calc(min(46vh,520px) + 140px)}
 }
 @media(prefers-reduced-motion:reduce){#histcard{animation:none}}
+
+/* ---------- China's panel: ink black with gold lettering, an ink dragon in the clouds across the top, a red name seal ---------- */
+#histcard[data-theme=china]{--pic:214px;--ink:#efe4cc;--mute:#b3a78e;--line:#4a4032;--chip:#2a241b;--head:#e6bf6a;--seal:#c8321f;--pan:#15120e;color:var(--ink);background:var(--pan);border:2px solid #8f6f33;scrollbar-color:#8f6f33 transparent}
+#histcard[data-theme=china] .hc-h{top:calc(-1 * var(--pic));background:var(--pan);padding:calc(var(--pic) + 10px) 84px 14px 20px;border-bottom:3px double var(--head)}
+#histcard .cdragon{position:absolute;left:0;right:0;top:0;height:var(--pic);overflow:hidden;pointer-events:none}
+#histcard .cdragon img{display:block;width:100%;height:100%;object-fit:cover;object-position:20% 40%;filter:sepia(.35) contrast(1.12) brightness(.86)}
+#histcard .cdragon::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 60%,var(--pan) 100%)}
+#histcard .cseal{position:absolute;right:20px;top:calc(var(--pic) + 18px);width:46px;box-sizing:border-box;padding:4px 0 6px;border-radius:5px;background:var(--seal);color:#fff3e0;font:700 20px/1.12 "Noto Serif TC","Songti TC","PMingLiU","Noto Serif CJK TC",serif;text-align:center;box-shadow:inset 0 0 0 2px var(--seal),inset 0 0 0 3px rgba(255,243,224,.7);transform:rotate(-2deg);transition:right .2s;pointer-events:none}
+#histcard[data-theme=china] .x{z-index:3;top:12px;right:12px;width:28px;height:28px;padding:0;border-radius:8px;background:var(--pan);color:#fff3e0;border:1px solid #fff3e0}
+#histcard[data-theme=china].scrolled .x{top:calc(var(--pic) + 12px)}
+#histcard[data-theme=china].scrolled .cseal{right:50px}
+#histcard[data-theme=china].scrolled .hc-h{padding-right:112px}
+#histcard[data-theme=china] .kicker{color:var(--head);font-family:"Shippori Mincho",serif;letter-spacing:.08em}
+#histcard[data-theme=china] h2,#histcard[data-theme=china] .sec h3,#histcard[data-theme=china] .hc-year{font-family:"Shippori Mincho",serif;font-stretch:normal;color:var(--head)}
+#histcard[data-theme=china] h2{font-weight:800;font-size:27px;line-height:1.18}
+#histcard[data-theme=china] h2.viet{font-family:Georgia,"Noto Serif","DejaVu Serif",serif;font-weight:700}
+#histcard[data-theme=china] .sec{border-color:var(--line)}
+#histcard[data-theme=china] .sec h3{font-weight:700;font-size:17px}
+#histcard[data-theme=china] .sec h3::before{background:var(--seal);width:9px;height:9px;border-radius:1px;transform:rotate(45deg)}
+#histcard[data-theme=china] .hc-year{text-align:center;font-weight:800;font-size:46px;margin:2px 0 14px}
+#histcard[data-theme=china] .stat{background:rgba(230,191,106,.07);border:1px solid var(--line);border-top:3px solid var(--seal)}
+#histcard[data-theme=china] .stat:last-child:nth-child(odd){grid-column:1/-1}
+#histcard[data-theme=china] .stat .k,#histcard[data-theme=china] .sub{color:var(--mute)}
+#histcard[data-theme=china] .stat .v,#histcard[data-theme=china] p,#histcard[data-theme=china] .hc-evs b,#histcard[data-theme=china] .tn-sum b{color:var(--ink)}
+#histcard[data-theme=china] .fact{background:rgba(200,50,31,.13);border-left-color:var(--seal)}
+#histcard[data-theme=china] .tn-chips button,#histcard[data-theme=china] .act{background:var(--chip);border-color:var(--line);color:var(--ink)}
+#histcard[data-theme=china] .tn-chips button:hover:not(:disabled),#histcard[data-theme=china] .act:hover{border-color:var(--head)}
+#histcard[data-theme=china] .src a,#histcard[data-theme=china] .tn-chips em{color:var(--head)}
+@media(max-width:760px){#histcard[data-theme=china]{--pic:104px}}
+/* one China (gold) or many (striped): the strip between the eras and the event ticks */
+.histbar .hb-pulse{position:absolute;left:0;right:0;top:24px;height:5px;pointer-events:none}
+.histbar .hb-pulse i{position:absolute;top:0;height:5px;border-radius:3px;box-sizing:border-box;border-right:1px solid #061824}
+.histbar .hb-pulse .one{background:#e8b84a}
+.histbar .hb-pulse .many{background:repeating-linear-gradient(90deg,#c8452f 0 5px,#4b86d6 5px 10px,#3f9e6d 10px 15px)}
